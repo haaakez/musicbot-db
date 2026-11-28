@@ -252,23 +252,41 @@ textarea { font: inherit; color: var(--text); background: var(--raised); border:
 .library-dashboard {
   height: 100vh;
   height: 100dvh;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
 }
-.library-dashboard > .dashboard-heading { flex: none; }
-.dashboard-controls { flex: none; background: var(--surface); }
-.dashboard-controls > summary { cursor: pointer; padding: 6px 8px; font-weight: 500; }
-.dashboard-controls-content { max-height: 42vh; max-height: 42dvh; overflow: auto; padding: 0 8px 4px; }
-.dashboard-controls-content .listening-controls { margin-bottom: 4px; }
+.dashboard-controls { min-width: 0; background: var(--surface); }
+.dashboard-controls > summary { cursor: pointer; padding: 3px 8px; font-size: 15px; font-weight: 500; }
+.dashboard-controls-content {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 4px;
+  max-height: 36vh;
+  max-height: 36dvh;
+  overflow: auto;
+  padding: 0 6px 6px;
+}
+.dashboard-controls-content > .dashboard-heading,
+.dashboard-controls-content > #filters,
+.dashboard-controls-content > details[open] { grid-column: 1 / -1; }
+.dashboard-controls-content .dashboard-heading h1 { margin: 0; }
+.dashboard-controls-content .listening-controls { margin: 0; padding: 2px 6px; font-size: 15px; }
 .dashboard-controls-content details[open] > summary { margin-bottom: 6px; }
+.dashboard-controls-content #filters { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.dashboard-controls-content #filters > nav,
+.dashboard-controls-content #filters > .search-toolbar,
+.dashboard-controls-content #filters > details[open] { width: 100%; }
+.dashboard-controls-content .view-shortcuts { margin: 0; }
+.dashboard-controls-content .search-toolbar { padding: 3px 4px; }
 .library-list {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 9rem;
+  min-height: 0;
   min-width: 0;
+  overflow: hidden;
 }
-.library-list .library-summary { margin: 6px 0; }
-.library-list .table-wrap { flex: 1; min-height: 0; }
+.library-list .library-summary { margin: 4px 0; font-size: 15px; }
+.library-list .table-wrap { flex: 1; min-height: 0; overscroll-behavior: contain; }
 .library-list #save-status:empty { display: none; }
 .library-more { padding: 8px; }

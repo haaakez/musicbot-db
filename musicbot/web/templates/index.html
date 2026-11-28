@@ -5,30 +5,30 @@
     <title>{{ t('Music library') }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="preload" href="{{ url_for('static', filename='fonts/IBMPlexMono-Regular.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
-    <script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css', v='library-layout-2') }}">
+    <script src="{{ url_for('static', filename='dashboard.js', v='library-layout-2') }}" defer></script>
   </head>
   <body class="dashboard library-dashboard">
-    <header class="dashboard-heading">
-      <h1>{{ t('Music library') }}</h1>
-      <div class="toolbar">
-        {% include "_language.html" %}
-        {% if login_name %}<span class="hint">{{ t('Signed in as {name}', name=login_name) }}</span>{% endif %}
-        <a class="button secondary" id="dashboard-refresh" href="{{ request.full_path.rstrip('?') }}">{{ t('Refresh') }}</a>
-        <a class="button" href="{{ url_for('add_song') }}">{{ t('Add song') }}</a>
-        <a class="button secondary" href="{{ url_for('import_songs') }}">{{ t('Bulk import') }}</a>
-        <form id="refresh-names" action="{{ url_for('refresh_usernames') }}" method="post">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <input type="hidden" name="filters" value="{{ request.query_string.decode() }}">
-          <button type="submit">{{ t('Refresh names') }}</button>
-        </form>
-        <a class="button secondary" href="{{ url_for('about') }}">{{ t('About') }}</a>
-        <a class="button secondary" href="{{ url_for('logout') }}">{{ t('Logout') }}</a>
-      </div>
-    </header>
     <details id="dashboard-controls" class="dashboard-controls" open>
       <summary>{{ t('Dashboard controls') }}</summary>
       <div class="dashboard-controls-content">
+        <header class="dashboard-heading">
+          <h1>{{ t('Music library') }}</h1>
+          <div class="toolbar">
+            {% include "_language.html" %}
+            {% if login_name %}<span class="hint">{{ t('Signed in as {name}', name=login_name) }}</span>{% endif %}
+            <a class="button secondary" id="dashboard-refresh" href="{{ request.full_path.rstrip('?') }}">{{ t('Refresh') }}</a>
+            <a class="button" href="{{ url_for('add_song') }}">{{ t('Add song') }}</a>
+            <a class="button secondary" href="{{ url_for('import_songs') }}">{{ t('Bulk import') }}</a>
+            <form id="refresh-names" action="{{ url_for('refresh_usernames') }}" method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="filters" value="{{ request.query_string.decode() }}">
+              <button type="submit">{{ t('Refresh names') }}</button>
+            </form>
+            <a class="button secondary" href="{{ url_for('about') }}">{{ t('About') }}</a>
+            <a class="button secondary" href="{{ url_for('logout') }}">{{ t('Logout') }}</a>
+          </div>
+        </header>
         <form id="filters" method="get" action="{{ url_for('index') }}">
           <nav class="view-shortcuts" hidden aria-label="{{ t('Library view') }}">
             {% for value, label in [('all', 'All songs'), ('everyone', 'Everyone likes'), ('missing', 'Missing my rating'), ('review', 'Needs review'), ('duplicates', 'Duplicate finder'), ('similar', 'Similar links'), ('new', 'New songs')] %}
