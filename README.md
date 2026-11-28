@@ -1,5 +1,7 @@
 # musicbot
 
+English · [Русский](README.ru.md)
+
 - play tracks and playlists in discord, or let radio pick from the library. each listener's rating must meet their own minimum. `b!unrated` controls whether missing ratings are allowed.
 - use the dashboard to search and manage the library, import tracks, and edit your own ratings and minimum.
 - sync playback across up to three voice channels with companion bots.
