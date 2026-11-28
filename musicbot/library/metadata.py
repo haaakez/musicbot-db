@@ -5,6 +5,11 @@ from musicbot.library.track_links import clean_youtube_id
 
 
 def setup_metadata(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS song_link_issues (
+        song_id INTEGER PRIMARY KEY REFERENCES songs(song_id) ON DELETE CASCADE,
+        url TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('error', 'empty', 'unchecked'))
+    )""")
     columns = {row[1] for row in conn.execute('PRAGMA table_info(songs)')}
     if 'added_at' not in columns:
         conn.execute('ALTER TABLE songs ADD COLUMN added_at TEXT')

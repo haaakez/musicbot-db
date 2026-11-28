@@ -600,6 +600,19 @@ RUSSIAN.update({
 })
 
 
+RUSSIAN.update({
+    'Unavailable tracks': 'недоступные треки',
+    'Retry link': 'проверить ссылку',
+    'Replacement needs a check': 'новую ссылку нужно проверить',
+    'Track not found': 'трек не найден',
+    'Link failed to load': 'ссылка не загрузилась',
+    'Could not check the link. Check that Lavalink is running and try again.': 'не удалось проверить ссылку. убедитесь, что lavalink запущен, и попробуйте снова.',
+    'The link changed during the check. Try again.': 'ссылка изменилась во время проверки. попробуйте снова.',
+    'Lavalink found the track.': 'lavalink нашёл трек.',
+    'Lavalink could not load the link.': 'lavalink не смог загрузить ссылку.',
+})
+
+
 def translate(language, text, **values):
     messages = RUSSIAN if language == 'ru' else ENGLISH
     return messages.get(text, text.lower()).format(**values)

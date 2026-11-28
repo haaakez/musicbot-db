@@ -34,7 +34,7 @@
         <button type="submit">{{ t(action) }}</button>
       {% endif %}
     </form>
-    <p><a href="{{ url_for('index') }}">{{ t('Back to list') }}</a></p>
+    <p><a href="{{ url_for('index') }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">{{ t('Back to list') }}</a></p>
     </main>
   </body>
 </html>

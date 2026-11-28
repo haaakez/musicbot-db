@@ -1,4 +1,4 @@
-from flask import Flask, g, redirect, render_template, request, session, url_for, abort, jsonify
+from flask import Flask, g, redirect, render_template, request, session, url_for, abort, jsonify, flash
 import sqlite3
 import os
 import json
@@ -12,7 +12,7 @@ import hmac
 import time
 from datetime import datetime, timedelta, timezone
 from collections import Counter
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from musicbot.web.i18n import RUSSIAN, ENGLISH, translate
 from pathlib import Path
 from musicbot.storage.identities import setup_users, remember_user
@@ -460,7 +460,7 @@ def index():
     hide_full = request.args.get('hide_full') == 'on'
     rating_owner = int(session['discord_user_id']) if session.get('discord_user_id') else None
     view = request.args.get('view', 'all')
-    if view not in ('all', 'everyone', 'missing', 'review', 'similar', 'new', 'duplicates'):
+    if view not in ('all', 'everyone', 'missing', 'review', 'similar', 'new', 'duplicates', 'unavailable'):
         view = 'all'
     sort = request.args.get('sort', 'relevance' if search_query else 'title')
     if sort not in ('title', 'song_id', 'average', 'play_count', 'last_played', 'coverage', 'relevance', 'added_at'):
@@ -488,7 +488,11 @@ def index():
                                   if value.isdecimal() and int(value) in names))
     ignore_unrated = request.args.get('ignore_unrated', 'on') == 'on'
     threshold = max((user_thresholds.get(uid, 0) for uid in listeners), default=0)
-    songs = query_db('SELECT song_id, title, url, play_count, last_played, artwork_url, added_at FROM songs')
+    songs = query_db("""
+        SELECT songs.*, issues.status AS link_issue
+        FROM songs LEFT JOIN song_link_issues AS issues
+            ON issues.song_id = songs.song_id AND issues.url = songs.url
+    """)
     song_ids = [row['song_id'] for row in songs]
     rating_summary = get_rating_summary(song_ids)
     ratings_matrix = get_ratings_matrix(song_ids, known_raters)
@@ -502,6 +506,8 @@ def index():
     duplicates = duplicate_matches(songs, include_names=view == 'duplicates') if view in ('duplicates', 'similar') else {}
     recent_since = (datetime.now(timezone.utc) - timedelta(days=7)).strftime('%Y-%m-%d %H:%M:%S')
     for song in songs:
+        if view == 'unavailable' and not song['link_issue']:
+            continue
         if view == 'duplicates' and song['song_id'] not in duplicates:
             continue
         if view == 'similar' and (not song['url'] or link_counts[link_identity(song['url'])] < 2):
@@ -941,11 +947,66 @@ def edit_song(song_id):
         changed_recording = link_identity(url) != link_identity(song['url'])
         if changed_recording and url and title == (song['title'] or ''):
             title = ''
-        execute_db('UPDATE songs SET title=?,url=?,play_count=?,artwork_url=CASE WHEN ? THEN NULL ELSE artwork_url END WHERE song_id=?',
-                   (title or None,url,play_count,changed_recording,song_id))
-        return redirect(url_for('index'))
+        conn = get_db()
+        with conn:
+            conn.execute('UPDATE songs SET title=?,url=?,play_count=?,artwork_url=CASE WHEN ? THEN NULL ELSE artwork_url END WHERE song_id=?',
+                         (title or None, url, play_count, changed_recording, song_id))
+            if url != song['url']:
+                if url:
+                    conn.execute("UPDATE song_link_issues SET url=?, status='unchecked' WHERE song_id=?",
+                                 (url, song_id))
+                else:
+                    conn.execute('DELETE FROM song_link_issues WHERE song_id=?', (song_id,))
+        return back_to_library()
 
     return render_template('song_form.html', song=song, action='Edit')
+
+
+@app.route('/retry-link/<int:song_id>', methods=['POST'])
+@login_required
+def retry_song_link(song_id):
+    song = query_db('SELECT url FROM songs WHERE song_id=?', (song_id,), one=True)
+    if song is None or not song['url']:
+        abort(404)
+    url = song['url']
+    try:
+        identifier, _ = clean_link(url)
+    except ValueError:
+        flash(t('Invalid link timecode.'))
+        return back_to_library()
+    node = os.environ.get('LAVALINK_URI', 'http://localhost:2333').rstrip('/')
+    lookup = urllib.request.Request(
+        f"{node}/v4/loadtracks?{urlencode({'identifier': identifier})}",
+        headers={'Authorization': os.environ.get('LAVALINK_PASSWORD', 'youshallnotpass')},
+    )
+    try:
+        with urllib.request.urlopen(lookup, timeout=8) as response:
+            result = json.load(response)
+        status = result['loadType']
+        if status not in ('track', 'playlist', 'empty', 'error'):
+            raise ValueError('Unexpected response from Lavalink')
+        found = status == 'track' or (status == 'playlist' and bool(result['data']['tracks']))
+    except (OSError, ValueError, KeyError, TypeError):
+        flash(t('Could not check the link. Check that Lavalink is running and try again.'))
+        return back_to_library()
+
+    conn = get_db()
+    with conn:
+        conn.execute('BEGIN IMMEDIATE')
+        current = conn.execute('SELECT url FROM songs WHERE song_id=?', (song_id,)).fetchone()
+        if current is None or current['url'] != url:
+            flash(t('The link changed during the check. Try again.'))
+        elif found:
+            conn.execute('DELETE FROM song_link_issues WHERE song_id=?', (song_id,))
+            flash(t('Lavalink found the track.'))
+        else:
+            issue = 'empty' if status == 'empty' else 'error'
+            conn.execute("""
+                INSERT INTO song_link_issues (song_id, url, status) VALUES (?, ?, ?)
+                ON CONFLICT(song_id) DO UPDATE SET url=excluded.url, status=excluded.status
+            """, (song_id, url, issue))
+            flash(t('Lavalink could not load the link.'))
+    return back_to_library()
 
 
 @app.route('/delete/<int:song_id>', methods=['POST'])
@@ -955,7 +1016,7 @@ def delete_song(song_id):
     with conn:
         conn.execute('DELETE FROM ratings WHERE song_id = ?', (song_id,))
         conn.execute('DELETE FROM songs WHERE song_id = ?', (song_id,))
-    return redirect(url_for('index'))
+    return back_to_library()
 
 
 if __name__ == '__main__':

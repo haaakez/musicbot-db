@@ -31,7 +31,7 @@
         </header>
         <form id="filters" method="get" action="{{ url_for('index') }}">
           <nav class="view-shortcuts" hidden aria-label="{{ t('Library view') }}">
-            {% for value, label in [('all', 'All songs'), ('everyone', 'Everyone likes'), ('missing', 'Missing my rating'), ('review', 'Needs review'), ('duplicates', 'Duplicate finder'), ('similar', 'Similar links'), ('new', 'New songs')] %}
+            {% for value, label in [('all', 'All songs'), ('everyone', 'Everyone likes'), ('missing', 'Missing my rating'), ('review', 'Needs review'), ('duplicates', 'Duplicate finder'), ('similar', 'Similar links'), ('new', 'New songs'), ('unavailable', 'Unavailable tracks')] %}
               <button type="button" data-view="{{ value }}" aria-pressed="{{ 'true' if view == value else 'false' }}">{{ t(label) }}</button>
             {% endfor %}
           </nav>
@@ -39,7 +39,7 @@
             <input type="text" name="q" aria-label="{{ t('Search by title, ID or link') }}" placeholder="{{ t('Title, #ID or link…') }}" value="{{ search_query }}">
             <label id="view-select-label">{{ t('View') }}
               <select name="view" aria-label="{{ t('Library view') }}">
-                {% for value, label in [('all', 'All songs'), ('everyone', 'Everyone likes'), ('missing', 'Missing my rating'), ('review', 'Needs review'), ('duplicates', 'Duplicate finder'), ('similar', 'Similar links'), ('new', 'New songs')] %}
+                {% for value, label in [('all', 'All songs'), ('everyone', 'Everyone likes'), ('missing', 'Missing my rating'), ('review', 'Needs review'), ('duplicates', 'Duplicate finder'), ('similar', 'Similar links'), ('new', 'New songs'), ('unavailable', 'Unavailable tracks')] %}
                   <option value="{{ value }}" {% if view == value %}selected{% endif %}>{{ t(label) }}</option>
                 {% endfor %}
               </select>
@@ -201,6 +201,7 @@
       <p class="library-summary">{{ t('{total} songs matching', total=total) }}
         {% if page > 1 %}<a class="page-link" href="{{ page_url(page - 1) }}">{{ t('Previous') }}</a>{% endif %}
       </p>
+      {% for message in get_flashed_messages() %}<p class="hint library-summary" role="status">{{ message }}</p>{% endfor %}
       <p id="save-status" class="hint" role="status" aria-live="polite"></p>
       <div class="table-wrap" tabindex="0" aria-label="{{ t('Songs and ratings') }}">
         <table>
@@ -247,6 +248,9 @@
               <tr data-song-id="{{ song.song_id }}">
                 <td class="song-id"><div class="song-id-content"><span>{{ song.song_id }}</span>{% if song.artwork_url %}<img class="track-cover" src="{{ song.artwork_url }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true">{% endif %}</div></td>
                 <td class="song-title">{% if song.title %}{{ song.title }}{% else %}<span class="pending-title">{{ t('Title pending playback') }}</span>{% endif %}
+                  {% if song.link_issue %}
+                    <div class="hint">{{ t({'unchecked': 'Replacement needs a check', 'empty': 'Track not found', 'error': 'Link failed to load'}[song.link_issue]) }}</div>
+                  {% endif %}
                   {% if duplicates.get(song.song_id) %}<div class="duplicate-matches">{% for match in duplicates[song.song_id] %}<a href="{{ url_for('index', q='#' ~ match.id) }}">#{{ match.id }}</a> <span>{% for reason in match.reasons %}{{ t(reason) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% if not loop.last %}; {% endif %}{% endfor %}</div>{% endif %}
                 </td>
                 <td>{% if song.url %}<a href="{{ song.url }}" target="_blank" rel="noopener noreferrer">{{ t('Link') }}</a>{% else %}<span class="hint">{{ t('Unresolved') }}</span>{% endif %}</td>
@@ -278,7 +282,14 @@
                   {% if not listeners %}{{ t('Select friends') }}{% elif previews[song.song_id].allowed %}<span class="qualifies">{{ t('Qualifies') }}</span>{% else %}<span class="blocked">{{ t('Blocked') }}</span><span class="blockers">{{ previews[song.song_id].blockers|join('; ') }}</span>{% endif %}
                 </td>
                 <td class="action-buttons">
-                  <a class="button" href="{{ url_for('edit_song', song_id=song.song_id) }}">{{ t('Edit') }}</a>
+                  {% if song.link_issue %}
+                    <form action="{{ url_for('retry_song_link', song_id=song.song_id) }}" method="post">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="filters" value="{{ request.query_string.decode() }}">
+                      <button type="submit">{{ t('Retry link') }}</button>
+                    </form>
+                  {% endif %}
+                  <a class="button" href="{{ url_for('edit_song', song_id=song.song_id) }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">{{ t('Edit') }}</a>
                   <form action="{{ url_for('delete_song', song_id=song.song_id) }}" method="post">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="filters" value="{{ request.query_string.decode() }}">
