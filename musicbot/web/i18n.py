@@ -569,6 +569,19 @@ RUSSIAN.update({
 RUSSIAN['Jockie lists with [mm:ss] before each title are supported; these durations are not start times.'] = 'можно вставить список jockie с [мм:сс] перед названиями. это длительность трека, а не время начала воспроизведения.'
 
 
+RUSSIAN.update({
+    'Start radio with a track': 'начать радио с трека',
+    'First track link': 'ссылка на первый трек',
+    'Start radio': 'запустить радио',
+    'Voice connection lost. Try again.': 'соединение с голосовым каналом потеряно. попробуйте снова.',
+    'Join a voice channel linked to the bot to control playback.': 'чтобы управлять воспроизведением, зайдите в голосовой канал, подключённый к боту.',
+    'Join a voice channel first. This track plays first, then radio continues using listener ratings. The current queue is cleared.': 'сначала зайдите в голосовой канал. указанный трек прозвучит первым, затем радио продолжит подбор по оценкам слушателей. текущая очередь будет очищена.',
+    'Sign in with Discord to start radio.': 'войдите через discord, чтобы запустить радио.',
+    'Use an http or https track link.': 'укажите ссылку на трек с http или https.',
+    'Use a link to one playable track, not a playlist.': 'нужна ссылка на один трек, а не на плейлист.',
+})
+
+
 def translate(language, text, **values):
     messages = RUSSIAN if language == 'ru' else ENGLISH
     return messages.get(text, text.lower()).format(**values)

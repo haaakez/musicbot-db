@@ -34,6 +34,12 @@
     <form id="playback-controls" class="toolbar" action="{{ url_for('playback_control_route') }}" method="post" data-result-url="{{ url_for('playback_request_route', request_id=0) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {% for action, label in [('toggle_pause','Pause / resume'),('skip','Skip'),('replay','Replay')] %}<button type="submit" name="action" value="{{ action }}" disabled>{{ t(label) }}</button>{% endfor %}
+      <details class="radio-start">
+        <summary>{{ t('Start radio with a track') }}</summary>
+        <label>{{ t('First track link') }} <input type="text" inputmode="url" name="start_url" maxlength="2048" placeholder="https://…"></label>
+        <button type="submit" name="action" value="start_radio" disabled>{{ t('Start radio') }}</button>
+        <span class="hint">{{ t('Join a voice channel first. This track plays first, then radio continues using listener ratings. The current queue is cleared.') }}</span>
+      </details>
       <span id="playback-control-status" class="hint" role="status"></span>
     </form>
     <details class="listening-controls" id="recent-history" data-url="{{ url_for('history_route') }}">

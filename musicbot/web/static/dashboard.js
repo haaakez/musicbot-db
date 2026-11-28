@@ -8,6 +8,7 @@ const users = new Map(state.users.map(user => [user.id, user]));
 let liveEncoded = null;
 const playbackForm = document.getElementById('playback-controls');
 let controlsBusy = false;
+let radioStartReady = false;
 const rows = [...document.querySelectorAll('tr[data-song-id]')];
 const valueOf = score => score === null || score === undefined ? 'unrated' : String(score);
 
@@ -297,7 +298,8 @@ async function refreshRuntime() {
     const current = document.getElementById('current-track');
     current.replaceChildren();
     liveEncoded = !result.stale && result.status?.voice ? result.status.encoded : null;
-    playbackForm.querySelectorAll('button').forEach(button => { button.disabled = controlsBusy || !liveEncoded; });
+    radioStartReady = !result.stale && !!result.status?.discord && !!result.status?.lavalink;
+    playbackForm.querySelectorAll('button').forEach(button => { button.disabled = controlsBusy || (button.value === 'start_radio' ? !radioStartReady : !liveEncoded); });
     if (result.stale) {
       connection.textContent = text('Bot offline or status outdated');
       connection.classList.add('error');
@@ -326,6 +328,7 @@ async function refreshRuntime() {
         : text('No automatic backup recorded yet');
   } catch (_) {
     liveEncoded = null;
+    radioStartReady = false;
     playbackForm.querySelectorAll('button').forEach(button => { button.disabled = true; });
     document.getElementById('connection-status').textContent = text('Status unavailable');
     document.getElementById('connection-status').classList.add('error');
@@ -341,12 +344,16 @@ refreshRuntime();
 
 playbackForm.addEventListener('submit', async event => {
   event.preventDefault();
-  if (!liveEncoded || controlsBusy) return;
   const action = event.submitter?.value;
+  if (controlsBusy || (action === 'start_radio' ? !radioStartReady : !liveEncoded)) return;
+  if (action === 'start_radio' && !playbackForm.elements.start_url.value.trim()) {
+    playbackForm.elements.start_url.focus();
+    return;
+  }
   const feedback = document.getElementById('playback-control-status');
   const data = new FormData(playbackForm);
   data.set('action', action);
-  data.set('expected', liveEncoded);
+  data.set('expected', liveEncoded || '');
   data.set('guild_id', botSettingsForm?.elements.guild_id.value || '');
   controlsBusy = true;
   playbackForm.querySelectorAll('button').forEach(button => { button.disabled = true; });
@@ -423,3 +430,11 @@ document.getElementById('dashboard-refresh').addEventListener('click', event => 
 for (const checkbox of filters.querySelectorAll('[name=hide_mine], [name=hide_full]')) {
   checkbox.addEventListener('change', () => filters.requestSubmit());
 }
+
+playbackForm.elements.start_url.addEventListener('keydown', event => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    const start = playbackForm.querySelector('button[value="start_radio"]');
+    if (!start.disabled) playbackForm.requestSubmit(start);
+  }
+});

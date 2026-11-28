@@ -13,6 +13,7 @@ import math
 import functools
 import time
 import uuid
+import json
 from musicbot.library.radio import cycle_candidates, weight
 from musicbot.storage.identities import setup_users, remember_user
 from musicbot.bot.sync_playback import SyncPlayback
@@ -252,6 +253,44 @@ def import_songs_from_txt():
 async def control_playback(guild_id, action, expected):
     guild = bot.get_guild(guild_id)
     player = guild.voice_client if guild else None
+    if action == 'start_radio':
+        payload = json.loads(expected)
+        member = guild.get_member(int(payload['user_id'])) if guild else None
+        if not member or not member.voice or not member.voice.channel:
+            raise ValueError('Join a voice channel first.')
+        if player and not sync_playback.contains(guild_id, member.voice.channel.id):
+            raise ValueError('Join a voice channel linked to the bot to control playback.')
+        async with selection_locks.setdefault(guild_id, asyncio.Lock()):
+            if (player.current.encoded if player and player.current else '') != payload.get('expected', ''):
+                raise ValueError('The track changed. Refresh and try again.')
+            tracks = await search_tracks(payload['url'])
+            if not tracks or isinstance(tracks, wavelink.Playlist):
+                raise ValueError('Use a link to one playable track, not a playlist.')
+            if (player.current.encoded if player and player.current else '') != payload.get('expected', ''):
+                raise ValueError('The track changed. Refresh and try again.')
+            if not member.voice or not member.voice.channel:
+                raise ValueError('Join a voice channel first.')
+            track = tracks[0]
+            track.extras = {**dict(track.extras), 'radio_track': False, 'requester_name': member.display_name}
+            if not player:
+                player = await member.voice.channel.connect(cls=functools.partial(wavelink.Player, nodes=[wavelink.Pool.get_node('primary')]))
+            if guild_id not in bound_channels and isinstance(member.voice.channel, discord.VoiceChannel):
+                if member.voice.channel.permissions_for(guild.me).send_messages:
+                    bound_channels[guild_id] = member.voice.channel
+            if not await play_track(player, track):
+                raise ValueError('Voice connection lost. Try again.')
+            recovery.enable(guild_id)
+            player.queue.reset()
+            played_history[guild_id] = set()
+            unavailable_songs[guild_id] = {}
+            last_radio_song.pop(guild_id, None)
+            veto_pool[guild_id] = set()
+            radio_waiting.pop(guild_id, None)
+            radio_active[guild_id] = True
+            song_id = getattr(track.extras, 'song_id', None)
+            if song_id:
+                played_history[guild_id].add(song_id)
+        return
     if not player or not player.connected or not player.current:
         raise ValueError('Nothing is playing.')
     if player.current.encoded != expected:

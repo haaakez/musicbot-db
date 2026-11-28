@@ -646,14 +646,28 @@ def runtime_status_route():
 def playback_control_route():
     guild_id = request.form.get('guild_id', '')
     action = request.form.get('action', '')
-    if action not in ('toggle_pause', 'skip', 'replay'):
+    if action not in ('toggle_pause', 'skip', 'replay', 'start_radio'):
         return rating_error('Unknown playback control.', 400)
     runtime = query_db('SELECT updated_at,payload FROM bot_runtime WHERE guild_id=?', (guild_id,), one=True)
     if not runtime or time.time()-runtime['updated_at'] > 20:
         return rating_error('Bot offline or status outdated', 409)
     status = json.loads(runtime['payload'])
     expected = request.form.get('expected', '')
-    if not status.get('voice') or not expected or expected != status.get('encoded'):
+    if action == 'start_radio':
+        if not session.get('discord_user_id'):
+            return rating_error('Sign in with Discord to start radio.', 403)
+        url = request.form.get('start_url', '').strip()
+        try:
+            parsed = urlsplit(url)
+            if len(url) > 2048 or parsed.scheme not in ('http', 'https') or not parsed.hostname:
+                raise ValueError()
+            url, _ = clean_link(url)
+        except ValueError:
+            return rating_error('Use an http or https track link.', 400)
+        if expected != (status.get('encoded') or ''):
+            return rating_error('The track changed. Refresh and try again.', 409)
+        expected = json.dumps({'url':url, 'user_id':session['discord_user_id'], 'expected':expected})
+    elif not status.get('voice') or not expected or expected != status.get('encoded'):
         return rating_error('The track changed. Refresh and try again.', 409)
     conn = get_db()
     with conn:

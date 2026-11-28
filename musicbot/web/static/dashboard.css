@@ -245,3 +245,7 @@ textarea { font: inherit; color: var(--text); background: var(--raised); border:
 .search-toolbar input[type=checkbox] { width: 16px; height: 16px; min-height: 0; padding: 0; accent-color: var(--accent); }
 
 .pending-title { color: #dfd08e; }
+
+.radio-start { flex-basis: 100%; padding: 5px 0; }
+.radio-start input { width: min(560px, 100%); }
+.radio-start .hint { display: block; margin-top: 4px; }

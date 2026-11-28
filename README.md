@@ -227,4 +227,23 @@ set -a; source .env; set +a
 python -m scripts.export_thread https://discord.com/channels/SERVER_ID/THREAD_ID
 ```
 
-upload `downloads/migration/thread.csv` in bulk import. the exporter reads all available messages and embed links, cleans music links, and removes repeated recording links. it does not change the database or import authors as ratings. import thread links first, then review possible title overlaps with the jockie list; matching names across platforms need manual review.
+the exporter writes `downloads/migration/thread.csv` with all available music links and removes repeated recording links. it does not change the database or import authors as ratings. threads can include declined tracks; review approval status before importing.
+
+for a one-time lookup of actual links from a jockie title/duration list, keep lavalink running and save the list as `downloads/migration/jockie.txt`, export the thread, then run:
+
+```bash
+python -m scripts.prepare_migration
+```
+
+`combined.csv` combines all thread links and confident Jockie URL candidates, removing repeated recording links. `summary.json` records the counts. `jockie-found.csv` contains confident URL candidates for playlist entries; `jockie-review.csv` lists uncertain or missing links. `thread-only-unreviewed.csv` contains thread candidates whose approval is unknown. title and duration are used only by this migration tool; normal playback matching is unchanged. URL lookup does not prove audio will play.
+
+```bash
+python -m scripts.import_prepared          # preview combined.csv
+python -m scripts.import_prepared --apply  # back up, then import links
+```
+
+existing recording links, ratings, and play counts are preserved. uncertain Jockie entries stay in the review file.
+
+### start radio from the dashboard
+
+open “start radio with a track”, paste a track link, and start. join a voice channel first using the discord account you signed in with. the chosen track plays first, the current queue is cleared, and radio continues from the database using listener ratings. timecoded links keep their start position.
