@@ -4,9 +4,15 @@
 - use the dashboard to search and manage the library, import tracks, and edit your own ratings and minimum.
 - sync playback across up to three voice channels with companion bots.
 
+with a minimum of `2`, radio skips songs you rated `0` or `1`. you can still request them with `b!play`.
+
+![dashboard showing the song library, personal ratings, and radio filters](docs/dashboard.png)
+
 ## run
 
-you need python 3.11+, java 17+, `Lavalink.jar` in the project root, and a discord bot with message content and server members intents enabled.
+you need python 3.11+, java 17+, and a discord bot with message content and server members intents enabled.
+
+download `Lavalink.jar` from the [Lavalink 4.2.2 release](https://github.com/lavalink-devs/Lavalink/releases/tag/4.2.2) and put it in the project root. that's the version used with this project.
 
 ```bash
 # on nix
@@ -39,6 +45,8 @@ python -m musicbot.web
 ```
 
 open [the local dashboard](http://127.0.0.1:5000). to sign in with discord and rate tracks, fill in the oauth settings, `DISCORD_ALLOWED_USER_IDS`, and a permanent `FLASK_SECRET_KEY` in `.env`. register `http://127.0.0.1:5000/auth/discord/callback` in the discord developer portal and use it as `DISCORD_OAUTH_REDIRECT_URI`.
+
+for voice sync, invite the companion bots to your server and set `DISCORD_SYNC_TOKEN_2` and, if needed, `DISCORD_SYNC_TOKEN_3` in `.env`. restart the bot, then run `b!sync` with the extra voice channel IDs.
 
 for temporary sharing, run `bash scripts/share-dashboard.sh` and register the callback it prints.
 
