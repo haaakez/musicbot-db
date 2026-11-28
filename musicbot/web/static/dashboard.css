@@ -92,7 +92,7 @@ a.button.secondary:hover { background: var(--hover); }
 .toolbar input[type=text] { width: clamp(180px, 22vw, 340px); }
 .library-summary { color: var(--muted); font-size: 17px; }
 .library-summary a { margin-left: 12px; }
-.table-wrap { overflow: auto; max-height: 65vh; border: 1px solid transparent; border-radius: 0; }
+.table-wrap { overflow: auto; border: 1px solid transparent; border-radius: 0; }
 table { width: 100%; min-width: 980px; border-collapse: separate; border-spacing: 0; }
 th, td { padding: 4px 7px; text-align: left; vertical-align: middle; }
 th {
@@ -189,7 +189,6 @@ button:disabled, select:disabled { cursor: wait; opacity: .65; }
 th.my-rating, td.my-rating { border-left: 2px solid transparent; border-right: 1px solid transparent; }
 
 
-.table-wrap { max-height: 72vh; }
 .song-title { line-height: 1.4; }
 .song-id { min-width: 66px; }
 .song-id-content { display: flex; align-items: center; gap: 7px; }
@@ -249,3 +248,27 @@ textarea { font: inherit; color: var(--text); background: var(--raised); border:
 .radio-start { flex-basis: 100%; padding: 5px 0; }
 .radio-start input { width: min(560px, 100%); }
 .radio-start .hint { display: block; margin-top: 4px; }
+
+.library-dashboard {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.library-dashboard > .dashboard-heading { flex: none; }
+.dashboard-controls { flex: none; background: var(--surface); }
+.dashboard-controls > summary { cursor: pointer; padding: 6px 8px; font-weight: 500; }
+.dashboard-controls-content { max-height: 42vh; max-height: 42dvh; overflow: auto; padding: 0 8px 4px; }
+.dashboard-controls-content .listening-controls { margin-bottom: 4px; }
+.dashboard-controls-content details[open] > summary { margin-bottom: 6px; }
+.library-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 9rem;
+  min-width: 0;
+}
+.library-list .library-summary { margin: 6px 0; }
+.library-list .table-wrap { flex: 1; min-height: 0; }
+.library-list #save-status:empty { display: none; }
+.library-more { padding: 8px; }

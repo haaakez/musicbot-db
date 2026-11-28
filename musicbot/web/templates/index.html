@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
     <script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
   </head>
-  <body class="dashboard">
+  <body class="dashboard library-dashboard">
     <header class="dashboard-heading">
       <h1>{{ t('Music library') }}</h1>
       <div class="toolbar">
@@ -26,256 +26,277 @@
         <a class="button secondary" href="{{ url_for('logout') }}">{{ t('Logout') }}</a>
       </div>
     </header>
-    <section class="runtime-panel" aria-label="{{ t('Playback status') }}" data-status-url="{{ url_for('runtime_status_route') }}">
-      <strong>{{ t('Playback status') }}</strong>
-      <span id="connection-status" role="status">{{ t('Checking connection…') }}</span>
-      <span id="current-track"></span>
-    </section>
-    <form id="playback-controls" class="toolbar" action="{{ url_for('playback_control_route') }}" method="post" data-result-url="{{ url_for('playback_request_route', request_id=0) }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      {% for action, label in [('toggle_pause','Pause / resume'),('skip','Skip'),('replay','Replay')] %}<button type="submit" name="action" value="{{ action }}" disabled>{{ t(label) }}</button>{% endfor %}
-      <details class="radio-start">
-        <summary>{{ t('Start radio with a track') }}</summary>
-        <label>{{ t('First track link') }} <input type="text" inputmode="url" name="start_url" maxlength="2048" placeholder="https://…"></label>
-        <button type="submit" name="action" value="start_radio" disabled>{{ t('Start radio') }}</button>
-        <span class="hint">{{ t('Join a voice channel first. This track plays first, then radio continues using listener ratings. The current queue is cleared.') }}</span>
-      </details>
-      <span id="playback-control-status" class="hint" role="status"></span>
-    </form>
-    <details class="listening-controls" id="recent-history" data-url="{{ url_for('history_route') }}">
-      <summary>{{ t('Recent playback history') }}</summary>
-      <div class="history-wrap"><table><thead><tr><th>{{ t('Title') }}</th><th>{{ t('Source') }}</th><th>{{ t('Requested by') }}</th><th>{{ t('Started') }}</th><th>{{ t('Status') }}</th></tr></thead><tbody id="history-rows"></tbody></table></div>
-    </details>
-    <section class="progress-list" aria-label="{{ t('Rating progress') }}">
-      {% for rater in known_raters %}
-        {% set count = progress.get(rater.user_id|string, 0) %}
-        <div class="person-progress">
-          <a href="{{ url_for('index', view='missing', viewer=rater.user_id) }}" title="{{ t('Missing ratings for {name}', name=rater.display) }}">{{ rater.display }}</a>
-          <span data-progress-user="{{ rater.user_id }}">{{ count }} / {{ library_total }}</span>
-          <meter data-meter-user="{{ rater.user_id }}" min="0" max="{{ library_total or 1 }}" value="{{ count }}" aria-label="{{ t('Rating progress for {name}', name=rater.display) }}"></meter>
-        </div>
-      {% else %}
-        <p>{{ t('No raters yet. Rate a song in Discord to add your name here.') }}</p>
-      {% endfor %}
-    </section>
-    <details class="listening-controls bot-settings">
-      <summary>{{ t('Bot settings') }}</summary>
-      {% if bot_guilds %}
-        <form id="bot-settings" action="{{ url_for('bot_settings_route') }}" method="post">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <input type="hidden" name="filters" value="{{ request.query_string.decode() }}">
-          <div class="listener-options">
-            <label>{{ t('Server') }}
-              <select name="guild_id" aria-label="{{ t('Server') }}">
-                {% for guild in bot_guilds %}<option value="{{ guild.guild_id }}" {% if guild.guild_id|string == selected_guild %}selected{% endif %}>{{ guild.guild_name or guild.guild_id }}</option>{% endfor %}
+    <details id="dashboard-controls" class="dashboard-controls" open>
+      <summary>{{ t('Dashboard controls') }}</summary>
+      <div class="dashboard-controls-content">
+        <form id="filters" method="get" action="{{ url_for('index') }}">
+          <nav class="view-shortcuts" hidden aria-label="{{ t('Library view') }}">
+            {% for value, label in [('all', 'All songs'), ('everyone', 'Everyone likes'), ('missing', 'Missing my rating'), ('review', 'Needs review'), ('duplicates', 'Duplicate finder'), ('similar', 'Similar links'), ('new', 'New songs')] %}
+              <button type="button" data-view="{{ value }}" aria-pressed="{{ 'true' if view == value else 'false' }}">{{ t(label) }}</button>
+            {% endfor %}
+          </nav>
+          <div class="toolbar search-toolbar">
+            <input type="text" name="q" aria-label="{{ t('Search by title, ID or link') }}" placeholder="{{ t('Title, #ID or link…') }}" value="{{ search_query }}">
+            <label id="view-select-label">{{ t('View') }}
+              <select name="view" aria-label="{{ t('Library view') }}">
+                {% for value, label in [('all', 'All songs'), ('everyone', 'Everyone likes'), ('missing', 'Missing my rating'), ('review', 'Needs review'), ('duplicates', 'Duplicate finder'), ('similar', 'Similar links'), ('new', 'New songs')] %}
+                  <option value="{{ value }}" {% if view == value %}selected{% endif %}>{{ t(label) }}</option>
+                {% endfor %}
               </select>
             </label>
-            {% for name, label in [('embed_ratings', 'Ratings in embed'), ('voice_status', 'Track in voice status'), ('ignore_unrated', 'Allow unrated in radio'), ('radio_always', 'Keep radio connected and retry')] %}
-              <label>{{ t(label) }}
-                <select name="{{ name }}" aria-label="{{ t(label) }}">
-                  <option value="on" {% if bot_settings[name] %}selected{% endif %}>{{ t('On') }}</option>
-                  <option value="off" {% if not bot_settings[name] %}selected{% endif %}>{{ t('Off') }}</option>
+            <label>{{ t('Me') }}
+              <select name="viewer" aria-label="{{ t('My identity for Missing my rating') }}">
+                <option value="">{{ t('Choose your name') }}</option>
+                {% for rater in known_raters %}
+                  <option value="{{ rater.user_id }}" {% if viewer == rater.user_id %}selected{% endif %}>{{ rater.display }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label><input type="checkbox" name="hide_mine" {% if hide_mine %}checked{% endif %} {% if not rating_owner %}disabled{% endif %}> {{ t('Hide my rated songs') }}</label>
+            <label><input type="checkbox" name="hide_full" {% if hide_full %}checked{% endif %}> {{ t('Hide fully rated songs') }} ({{ known_raters|length }}/{{ known_raters|length }})</label>
+            <button type="submit">{{ t('Apply') }}</button>
+            <a href="{{ url_for('index') }}">{{ t('Reset') }}</a>
+          </div>
+          <details class="listening-controls advanced-filters" {% if avg_filter != 'all' or banned_filter != 'all' or not_rated_by != 'all' %}open{% endif %}>
+            <summary>{{ t('More filters and sorting') }}</summary>
+            <div class="listener-options">
+            <select aria-label="{{ t('Average rating filter') }}" name="avg_filter">
+              <option value="all" {% if avg_filter == 'all' %}selected{% endif %}>{{ t('Any average') }}</option>
+              {% for value in ['>=1', '>=2', '>=3', '=1', '=2', '=3'] %}
+                <option value="{{ value }}" {% if avg_filter == value %}selected{% endif %}>{{ t('Average') }} {{ value }}</option>
+              {% endfor %}
+            </select>
+            <select aria-label="{{ t('Veto filter') }}" name="banned_filter">
+              {% for value, label in [('all', 'Any veto status'), ('banned', 'Has a veto'), ('not_banned', 'No vetoes')] %}
+                <option value="{{ value }}" {% if banned_filter == value %}selected{% endif %}>{{ t(label) }}</option>
+              {% endfor %}
+            </select>
+            <select aria-label="{{ t('Unrated by person') }}" name="not_rated_by">
+              <option value="all">{{ t('Any rating coverage') }}</option>
+              {% for rater in known_raters %}
+                <option value="{{ rater.value }}" {% if not_rated_by == rater.value %}selected{% endif %}>{{ t('Unrated by {name}', name=rater.display) }}</option>
+              {% endfor %}
+            </select>
+            <label>{{ t('Sort') }}
+              <select name="sort" aria-label="{{ t('Sort songs') }}">
+                {% for value, label in [('title', 'Title'), ('song_id', 'ID'), ('average', 'Average'), ('play_count', 'Plays'), ('last_played', 'Last played'), ('coverage', 'Rating coverage'), ('relevance', 'Search relevance'), ('added_at', 'Date added')] %}
+                  <option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ t(label) }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <select name="direction" aria-label="{{ t('Sort direction') }}">
+              <option value="asc" {% if direction == 'asc' %}selected{% endif %}>{{ t('Ascending') }}</option>
+              <option value="desc" {% if direction == 'desc' %}selected{% endif %}>{{ t('Descending') }}</option>
+            </select>
+              <button type="submit">{{ t('Apply') }}</button>
+            </div>
+          </details>
+          <details class="listening-controls">
+            <summary>{{ t('Listening preview') }}</summary>
+            <div class="listener-options">
+              {% for rater in known_raters %}
+                <label><input type="checkbox" name="listener" value="{{ rater.user_id }}" {% if rater.user_id in listeners %}checked{% endif %}> {{ rater.display }}</label>
+              {% endfor %}
+              <label>{{ t('Unrated songs') }}
+                <select name="ignore_unrated" aria-label="{{ t('Listening preview unrated rule') }}">
+                  <option value="on" {% if ignore_unrated %}selected{% endif %}>{{ t('Allow') }}</option>
+                  <option value="off" {% if not ignore_unrated %}selected{% endif %}>{{ t('Block') }}</option>
                 </select>
               </label>
-            {% endfor %}
-            <button type="submit">{{ t('Save') }}</button>
-            <span id="bot-settings-status" class="hint" role="status"></span>
-          </div>
-          <p class="hint">{{ t('These settings control the bot. Display changes apply within five seconds.') }} {{ t('Voice status needs the Set Voice Channel Status permission.') }}</p>
+              <span id="preview-rule" class="hint">{% if listeners %}{{ t('Each listener uses their own minimum.') }}{% else %}{{ t('Select friends to preview') }}{% endif %}</span>
+            </div>
+            <p class="hint">{{ t("Preview only. Each selected listener uses their own minimum; this selection does not control the bot.") }}</p>
+          </details>
         </form>
-      {% else %}<p class="hint">{{ t('Start the bot to register your server here.') }}</p>{% endif %}
-    </details>
-    <details class="listening-controls">
-      <summary>{{ t('Automatic backups') }}</summary>
-      <form id="backup-settings" class="listener-options" action="{{ url_for('backup_settings_route') }}" method="post">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label>{{ t('Backup every (hours)') }} <input type="number" name="interval_hours" min="1" max="168" step="0.5" value="{{ backup_settings.interval_hours }}" required></label>
-        <button type="submit">{{ t('Save') }}</button>
-        <span id="backup-settings-status" class="hint" role="status"></span>
-      </form>
-      <p id="backup-status" class="hint">{{ t('Checking backups…') }}</p>
-      <p class="hint">{{ t('Backups run automatically while the bot is running. Keeps the latest 28 by default. This setting applies to the whole database.') }}</p>
-    </details>
-    <form id="filters" method="get" action="{{ url_for('index') }}">
-      <nav class="view-shortcuts" hidden aria-label="{{ t('Library view') }}">
-        {% for value, label in [('all', 'All songs'), ('everyone', 'Everyone likes'), ('missing', 'Missing my rating'), ('review', 'Needs review'), ('duplicates', 'Duplicate finder'), ('similar', 'Similar links'), ('new', 'New songs')] %}
-          <button type="button" data-view="{{ value }}" aria-pressed="{{ 'true' if view == value else 'false' }}">{{ t(label) }}</button>
-        {% endfor %}
-      </nav>
-      <div class="toolbar search-toolbar">
-        <input type="text" name="q" aria-label="{{ t('Search by title, ID or link') }}" placeholder="{{ t('Title, #ID or link…') }}" value="{{ search_query }}">
-        <label id="view-select-label">{{ t('View') }}
-          <select name="view" aria-label="{{ t('Library view') }}">
-            {% for value, label in [('all', 'All songs'), ('everyone', 'Everyone likes'), ('missing', 'Missing my rating'), ('review', 'Needs review'), ('duplicates', 'Duplicate finder'), ('similar', 'Similar links'), ('new', 'New songs')] %}
-              <option value="{{ value }}" {% if view == value %}selected{% endif %}>{{ t(label) }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>{{ t('Me') }}
-          <select name="viewer" aria-label="{{ t('My identity for Missing my rating') }}">
-            <option value="">{{ t('Choose your name') }}</option>
+        <details class="listening-controls">
+          <summary>{{ t('Playback and history') }}</summary>
+          <section class="runtime-panel" aria-label="{{ t('Playback status') }}" data-status-url="{{ url_for('runtime_status_route') }}">
+            <strong>{{ t('Playback status') }}</strong>
+            <span id="connection-status" role="status">{{ t('Checking connection…') }}</span>
+            <span id="current-track"></span>
+          </section>
+          <form id="playback-controls" class="toolbar" action="{{ url_for('playback_control_route') }}" method="post" data-result-url="{{ url_for('playback_request_route', request_id=0) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% for action, label in [('toggle_pause','Pause / resume'),('skip','Skip'),('replay','Replay')] %}<button type="submit" name="action" value="{{ action }}" disabled>{{ t(label) }}</button>{% endfor %}
+            <details class="radio-start">
+              <summary>{{ t('Start radio with a track') }}</summary>
+              <label>{{ t('First track link') }} <input type="text" inputmode="url" name="start_url" maxlength="2048" placeholder="https://…"></label>
+              <button type="submit" name="action" value="start_radio" disabled>{{ t('Start radio') }}</button>
+              <span class="hint">{{ t('Join a voice channel first. This track plays first, then radio continues using listener ratings. The current queue is cleared.') }}</span>
+            </details>
+            <span id="playback-control-status" class="hint" role="status"></span>
+          </form>
+          <details class="listening-controls" id="recent-history" data-url="{{ url_for('history_route') }}">
+            <summary>{{ t('Recent playback history') }}</summary>
+            <div class="history-wrap"><table><thead><tr><th>{{ t('Title') }}</th><th>{{ t('Source') }}</th><th>{{ t('Requested by') }}</th><th>{{ t('Started') }}</th><th>{{ t('Status') }}</th></tr></thead><tbody id="history-rows"></tbody></table></div>
+          </details>
+        </details>
+        <details class="listening-controls">
+          <summary>{{ t('Rating progress') }}</summary>
+          <section class="progress-list" aria-label="{{ t('Rating progress') }}">
             {% for rater in known_raters %}
-              <option value="{{ rater.user_id }}" {% if viewer == rater.user_id %}selected{% endif %}>{{ rater.display }}</option>
+              {% set count = progress.get(rater.user_id|string, 0) %}
+              <div class="person-progress">
+                <a href="{{ url_for('index', view='missing', viewer=rater.user_id) }}" title="{{ t('Missing ratings for {name}', name=rater.display) }}">{{ rater.display }}</a>
+                <span data-progress-user="{{ rater.user_id }}">{{ count }} / {{ library_total }}</span>
+                <meter data-meter-user="{{ rater.user_id }}" min="0" max="{{ library_total or 1 }}" value="{{ count }}" aria-label="{{ t('Rating progress for {name}', name=rater.display) }}"></meter>
+              </div>
+            {% else %}
+              <p>{{ t('No raters yet. Rate a song in Discord to add your name here.') }}</p>
             {% endfor %}
-          </select>
-        </label>
-        <label><input type="checkbox" name="hide_mine" {% if hide_mine %}checked{% endif %} {% if not rating_owner %}disabled{% endif %}> {{ t('Hide my rated songs') }}</label>
-        <label><input type="checkbox" name="hide_full" {% if hide_full %}checked{% endif %}> {{ t('Hide fully rated songs') }} ({{ known_raters|length }}/{{ known_raters|length }})</label>
-        <button type="submit">{{ t('Apply') }}</button>
-        <a href="{{ url_for('index') }}">{{ t('Reset') }}</a>
-      </div>
-      <details class="listening-controls advanced-filters" {% if avg_filter != 'all' or banned_filter != 'all' or not_rated_by != 'all' %}open{% endif %}>
-        <summary>{{ t('More filters and sorting') }}</summary>
-        <div class="listener-options">
-        <select aria-label="{{ t('Average rating filter') }}" name="avg_filter">
-          <option value="all" {% if avg_filter == 'all' %}selected{% endif %}>{{ t('Any average') }}</option>
-          {% for value in ['>=1', '>=2', '>=3', '=1', '=2', '=3'] %}
-            <option value="{{ value }}" {% if avg_filter == value %}selected{% endif %}>{{ t('Average') }} {{ value }}</option>
-          {% endfor %}
-        </select>
-        <select aria-label="{{ t('Veto filter') }}" name="banned_filter">
-          {% for value, label in [('all', 'Any veto status'), ('banned', 'Has a veto'), ('not_banned', 'No vetoes')] %}
-            <option value="{{ value }}" {% if banned_filter == value %}selected{% endif %}>{{ t(label) }}</option>
-          {% endfor %}
-        </select>
-        <select aria-label="{{ t('Unrated by person') }}" name="not_rated_by">
-          <option value="all">{{ t('Any rating coverage') }}</option>
-          {% for rater in known_raters %}
-            <option value="{{ rater.value }}" {% if not_rated_by == rater.value %}selected{% endif %}>{{ t('Unrated by {name}', name=rater.display) }}</option>
-          {% endfor %}
-        </select>
-        <label>{{ t('Sort') }}
-          <select name="sort" aria-label="{{ t('Sort songs') }}">
-            {% for value, label in [('title', 'Title'), ('song_id', 'ID'), ('average', 'Average'), ('play_count', 'Plays'), ('last_played', 'Last played'), ('coverage', 'Rating coverage'), ('relevance', 'Search relevance'), ('added_at', 'Date added')] %}
-              <option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ t(label) }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <select name="direction" aria-label="{{ t('Sort direction') }}">
-          <option value="asc" {% if direction == 'asc' %}selected{% endif %}>{{ t('Ascending') }}</option>
-          <option value="desc" {% if direction == 'desc' %}selected{% endif %}>{{ t('Descending') }}</option>
-        </select>
-          <button type="submit">{{ t('Apply') }}</button>
-        </div>
-      </details>
-      <details class="listening-controls" open>
-        <summary>{{ t('Listening preview') }}</summary>
-        <div class="listener-options">
-          {% for rater in known_raters %}
-            <label><input type="checkbox" name="listener" value="{{ rater.user_id }}" {% if rater.user_id in listeners %}checked{% endif %}> {{ rater.display }}</label>
-          {% endfor %}
-          <label>{{ t('Unrated songs') }}
-            <select name="ignore_unrated" aria-label="{{ t('Listening preview unrated rule') }}">
-              <option value="on" {% if ignore_unrated %}selected{% endif %}>{{ t('Allow') }}</option>
-              <option value="off" {% if not ignore_unrated %}selected{% endif %}>{{ t('Block') }}</option>
-            </select>
-          </label>
-          <span id="preview-rule" class="hint">{% if listeners %}{{ t('Each listener uses their own minimum.') }}{% else %}{{ t('Select friends to preview') }}{% endif %}</span>
-        </div>
-        <p class="hint">{{ t("Preview only. Each selected listener uses their own minimum; this selection does not control the bot.") }}</p>
-      </details>
-    </form>
-    <p class="hint">{{ t('You can edit only your own ratings and minimum. Other ratings are read-only.') }}</p>
-    <p class="hint rating-guide">{{ t('Ratings save automatically. — means unrated; -1 is allowed only with a personal minimum of -1.') }}</p>
-    {% if view == 'missing' and viewer is none %}<p class="hint">{{ t('Choose your name under “Me” and apply to see your unrated songs.') }}</p>{% endif %}
-    {% if view == 'everyone' %}<p class="hint">{{ t('Everyone must have rated the song 2 or 3. Vetoes and missing ratings are excluded.') }}</p>{% endif %}
-    {% if view == 'review' %}<p class="hint">{{ t('Missing ratings, ratings differing by 2 or more, or songs without a resolved link.') }}</p>{% endif %}
-    {% if view == 'duplicates' %}<p class="hint">{{ t('Possible duplicates by link or similar title. Review before deleting; different versions can have similar names.') }}</p>{% endif %}
-    {% if view == 'similar' %}<p class="hint">{{ t('Links pointing to the same recording, including alternate YouTube URL formats and tracking parameters.') }}</p>{% endif %}
-    {% if view == 'new' %}<p class="hint">{{ t('Added in the last 7 days. Older entries without a recorded addition date are excluded.') }}</p>{% endif %}
-    <p class="library-summary">{{ t('{total} songs matching · Page {page} of {pages}', total=total, page=page, pages=pages) }}
-      {% if page > 1 %}<a class="page-link" href="{{ page_url(page - 1) }}">{{ t('Previous') }}</a>{% endif %}
-      {% if page < pages %}<a class="page-link" href="{{ page_url(page + 1) }}">{{ t('Next') }}</a>{% endif %}
-    </p>
-    <p id="save-status" class="hint" role="status" aria-live="polite"></p>
-    <div class="table-wrap" tabindex="0" aria-label="{{ t('Songs and ratings') }}">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col" aria-sort="{{ ('ascending' if direction == 'asc' else 'descending') if sort == 'song_id' else 'none' }}"><a class="sort-link" href="{{ sort_url('song_id') }}">{{ t('ID') }}{% if sort == 'song_id' %} {{ '↑' if direction == 'asc' else '↓' }}{% endif %}</a></th>
-            {% for key, label in [('title', 'Title')] %}
-              <th scope="col" aria-sort="{{ ('ascending' if direction == 'asc' else 'descending') if sort == key else 'none' }}"><a class="sort-link" href="{{ sort_url(key) }}">{{ t(label) }}{% if sort == key %} {{ '↑' if direction == 'asc' else '↓' }}{% endif %}</a></th>
-            {% endfor %}
-            <th scope="col">{{ t('URL') }}</th>
-            {% for key, label in [('play_count', 'Plays'), ('last_played', 'Last played')] %}
-              <th scope="col" aria-sort="{{ ('ascending' if direction == 'asc' else 'descending') if sort == key else 'none' }}"><a class="sort-link" href="{{ sort_url(key) }}">{{ t(label) }}{% if sort == key %} {{ '↑' if direction == 'asc' else '↓' }}{% endif %}</a></th>
-            {% endfor %}
-            <th scope="col" aria-sort="{{ ('ascending' if direction == 'asc' else 'descending') if sort == 'average' else 'none' }}"><a class="sort-link" href="{{ sort_url('average') }}">{{ t('Average') }}{% if sort == 'average' %} {{ '↑' if direction == 'asc' else '↓' }}{% endif %}</a></th>
-            <th scope="col" aria-sort="{{ ('ascending' if direction == 'asc' else 'descending') if sort == 'coverage' else 'none' }}"><a class="sort-link" href="{{ sort_url('coverage') }}">{{ t('Rated') }}{% if sort == 'coverage' %} {{ '↑' if direction == 'asc' else '↓' }}{% endif %}</a></th>
-            {% for rater in known_raters %}
-              <th scope="col" class="user-name{% if rating_owner == rater.user_id|string %} my-rating{% endif %}" data-rating-user="{{ rater.user_id }}">
-                <div title="{{ t('Discord ID: {id}', id=rater.user_id) }}">{{ rater.display }}</div>
-                {% if rating_owner == rater.user_id|string %}
-                <form class="threshold-form" data-user-id="{{ rater.user_id }}" action="{{ url_for('update_threshold', user_id=rater.user_id) }}" method="post">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <input type="hidden" name="filters" value="{{ request.query_string.decode() }}">
-                  <label>{{ t('min:') }}
-                    <select aria-label="{{ t('Minimum rating for {name}', name=rater.display) }}" name="min_rating" onchange="this.form.requestSubmit()">
-                      {% set current_val = user_thresholds.get(rater.user_id, 0) %}
-                      {% if current_val not in [-1, 0, 1, 2, 3] %}<option value="{{ current_val }}" selected>{{ current_val }}</option>{% endif %}
-                      {% for value in [-1, 0, 1, 2, 3] %}
-                        <option value="{{ value }}" {% if current_val == value %}selected{% endif %}>{{ value }}</option>
-                      {% endfor %}
+          </section>
+        </details>
+        <details class="listening-controls bot-settings">
+          <summary>{{ t('Bot settings') }}</summary>
+          {% if bot_guilds %}
+            <form id="bot-settings" action="{{ url_for('bot_settings_route') }}" method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="filters" value="{{ request.query_string.decode() }}">
+              <div class="listener-options">
+                <label>{{ t('Server') }}
+                  <select name="guild_id" aria-label="{{ t('Server') }}">
+                    {% for guild in bot_guilds %}<option value="{{ guild.guild_id }}" {% if guild.guild_id|string == selected_guild %}selected{% endif %}>{{ guild.guild_name or guild.guild_id }}</option>{% endfor %}
+                  </select>
+                </label>
+                {% for name, label in [('embed_ratings', 'Ratings in embed'), ('voice_status', 'Track in voice status'), ('ignore_unrated', 'Allow unrated in radio'), ('radio_always', 'Keep radio connected and retry')] %}
+                  <label>{{ t(label) }}
+                    <select name="{{ name }}" aria-label="{{ t(label) }}">
+                      <option value="on" {% if bot_settings[name] %}selected{% endif %}>{{ t('On') }}</option>
+                      <option value="off" {% if not bot_settings[name] %}selected{% endif %}>{{ t('Off') }}</option>
                     </select>
                   </label>
-                  <noscript><button type="submit">{{ t('Set') }}</button></noscript>
-                </form>
-                {% else %}<div class="hint">{{ t('min:') }} {{ user_thresholds.get(rater.user_id, 0) }}</div>{% endif %}
-              </th>
-            {% endfor %}
-            <th scope="col">{{ t('Listening preview') }}</th>
-            <th scope="col">{{ t('Actions') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for song in songs %}
-            {% set summary = rating_summary.get(song.song_id, {}) %}
-            <tr data-song-id="{{ song.song_id }}">
-              <td class="song-id"><div class="song-id-content"><span>{{ song.song_id }}</span>{% if song.artwork_url %}<img class="track-cover" src="{{ song.artwork_url }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true">{% endif %}</div></td>
-              <td class="song-title">{% if song.title %}{{ song.title }}{% else %}<span class="pending-title">{{ t('Title pending playback') }}</span>{% endif %}
-                {% if duplicates.get(song.song_id) %}<div class="duplicate-matches">{% for match in duplicates[song.song_id] %}<a href="{{ url_for('index', q='#' ~ match.id) }}">#{{ match.id }}</a> <span>{% for reason in match.reasons %}{{ t(reason) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% if not loop.last %}; {% endif %}{% endfor %}</div>{% endif %}
-              </td>
-              <td>{% if song.url %}<a href="{{ song.url }}" target="_blank" rel="noopener noreferrer">{{ t('Link') }}</a>{% else %}<span class="hint">{{ t('Unresolved') }}</span>{% endif %}</td>
-              <td>{{ song.play_count or 0 }}</td>
-              <td>{{ song.last_played or '—' }}</td>
-              <td data-average>{{ summary.avg_score|round(2) if summary.avg_score is defined and summary.avg_score is not none else '—' }}</td>
-              <td data-coverage>{{ summary.get('rated_count', 0) }} / {{ known_raters|length }}</td>
+                {% endfor %}
+                <button type="submit">{{ t('Save') }}</button>
+                <span id="bot-settings-status" class="hint" role="status"></span>
+              </div>
+              <p class="hint">{{ t('These settings control the bot. Display changes apply within five seconds.') }} {{ t('Voice status needs the Set Voice Channel Status permission.') }}</p>
+            </form>
+          {% else %}<p class="hint">{{ t('Start the bot to register your server here.') }}</p>{% endif %}
+        </details>
+        <details class="listening-controls">
+          <summary>{{ t('Automatic backups') }}</summary>
+          <form id="backup-settings" class="listener-options" action="{{ url_for('backup_settings_route') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>{{ t('Backup every (hours)') }} <input type="number" name="interval_hours" min="1" max="168" step="0.5" value="{{ backup_settings.interval_hours }}" required></label>
+            <button type="submit">{{ t('Save') }}</button>
+            <span id="backup-settings-status" class="hint" role="status"></span>
+          </form>
+          <p id="backup-status" class="hint">{{ t('Checking backups…') }}</p>
+          <p class="hint">{{ t('Backups run automatically while the bot is running. Keeps the latest 28 by default. This setting applies to the whole database.') }}</p>
+        </details>
+        <details class="listening-controls">
+          <summary>{{ t('Rating and filter help') }}</summary>
+          <p class="hint">{{ t('You can edit only your own ratings and minimum. Other ratings are read-only.') }}</p>
+          <p class="hint rating-guide">{{ t('Ratings save automatically. — means unrated; -1 is allowed only with a personal minimum of -1.') }}</p>
+          {% if view == 'missing' and viewer is none %}<p class="hint">{{ t('Choose your name under “Me” and apply to see your unrated songs.') }}</p>{% endif %}
+          {% if view == 'everyone' %}<p class="hint">{{ t('Everyone must have rated the song 2 or 3. Vetoes and missing ratings are excluded.') }}</p>{% endif %}
+          {% if view == 'review' %}<p class="hint">{{ t('Missing ratings, ratings differing by 2 or more, or songs without a resolved link.') }}</p>{% endif %}
+          {% if view == 'duplicates' %}<p class="hint">{{ t('Possible duplicates by link or similar title. Review before deleting; different versions can have similar names.') }}</p>{% endif %}
+          {% if view == 'similar' %}<p class="hint">{{ t('Links pointing to the same recording, including alternate YouTube URL formats and tracking parameters.') }}</p>{% endif %}
+          {% if view == 'new' %}<p class="hint">{{ t('Added in the last 7 days. Older entries without a recorded addition date are excluded.') }}</p>{% endif %}
+        </details>
+      </div>
+    </details>
+    <main class="library-list">
+      <p class="library-summary">{{ t('{total} songs matching', total=total) }}
+        {% if page > 1 %}<a class="page-link" href="{{ page_url(page - 1) }}">{{ t('Previous') }}</a>{% endif %}
+      </p>
+      <p id="save-status" class="hint" role="status" aria-live="polite"></p>
+      <div class="table-wrap" tabindex="0" aria-label="{{ t('Songs and ratings') }}">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" aria-sort="{{ ('ascending' if direction == 'asc' else 'descending') if sort == 'song_id' else 'none' }}"><a class="sort-link" href="{{ sort_url('song_id') }}">{{ t('ID') }}{% if sort == 'song_id' %} {{ '↑' if direction == 'asc' else '↓' }}{% endif %}</a></th>
+              {% for key, label in [('title', 'Title')] %}
+                <th scope="col" aria-sort="{{ ('ascending' if direction == 'asc' else 'descending') if sort == key else 'none' }}"><a class="sort-link" href="{{ sort_url(key) }}">{{ t(label) }}{% if sort == key %} {{ '↑' if direction == 'asc' else '↓' }}{% endif %}</a></th>
+              {% endfor %}
+              <th scope="col">{{ t('URL') }}</th>
+              {% for key, label in [('play_count', 'Plays'), ('last_played', 'Last played')] %}
+                <th scope="col" aria-sort="{{ ('ascending' if direction == 'asc' else 'descending') if sort == key else 'none' }}"><a class="sort-link" href="{{ sort_url(key) }}">{{ t(label) }}{% if sort == key %} {{ '↑' if direction == 'asc' else '↓' }}{% endif %}</a></th>
+              {% endfor %}
+              <th scope="col" aria-sort="{{ ('ascending' if direction == 'asc' else 'descending') if sort == 'average' else 'none' }}"><a class="sort-link" href="{{ sort_url('average') }}">{{ t('Average') }}{% if sort == 'average' %} {{ '↑' if direction == 'asc' else '↓' }}{% endif %}</a></th>
+              <th scope="col" aria-sort="{{ ('ascending' if direction == 'asc' else 'descending') if sort == 'coverage' else 'none' }}"><a class="sort-link" href="{{ sort_url('coverage') }}">{{ t('Rated') }}{% if sort == 'coverage' %} {{ '↑' if direction == 'asc' else '↓' }}{% endif %}</a></th>
               {% for rater in known_raters %}
-                {% set current_score = ratings_matrix.get(song.song_id, {}).get(rater.user_id) %}
-                <td class="rating-cell{% if rating_owner == rater.user_id|string %} my-rating{% endif %}" data-rating-user="{{ rater.user_id }}">
+                <th scope="col" class="user-name{% if rating_owner == rater.user_id|string %} my-rating{% endif %}" data-rating-user="{{ rater.user_id }}">
+                  <div title="{{ t('Discord ID: {id}', id=rater.user_id) }}">{{ rater.display }}</div>
                   {% if rating_owner == rater.user_id|string %}
-                  <div class="rating-editor">
-                  <form class="rating-form" data-user-id="{{ rater.user_id }}" action="{{ url_for('rate_song', song_id=song.song_id) }}" method="post">
+                  <form class="threshold-form" data-user-id="{{ rater.user_id }}" action="{{ url_for('update_threshold', user_id=rater.user_id) }}" method="post">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="filters" value="{{ request.query_string.decode() }}">
-                    <input type="hidden" name="rater" value="{{ rater.value }}">
-                    <select name="score" data-score="{{ current_score if current_score is not none else 'unrated' }}" aria-label="{{ t('Rating by {name} for {title}', name=rater.display, title=song.title) }}">
-                      <option value="unrated" {% if current_score is none %}selected{% endif %}>—</option>
-                      {% for value in [3, 2, 1, 0, -1] %}<option value="{{ value }}" {% if current_score == value %}selected{% endif %}>{{ t('Veto') if value == -1 else value }}</option>{% endfor %}
-                    </select>
-                    <noscript><button type="submit">{{ t('Save') }}</button></noscript>
+                    <label>{{ t('min:') }}
+                      <select aria-label="{{ t('Minimum rating for {name}', name=rater.display) }}" name="min_rating" onchange="this.form.requestSubmit()">
+                        {% set current_val = user_thresholds.get(rater.user_id, 0) %}
+                        {% if current_val not in [-1, 0, 1, 2, 3] %}<option value="{{ current_val }}" selected>{{ current_val }}</option>{% endif %}
+                        {% for value in [-1, 0, 1, 2, 3] %}
+                          <option value="{{ value }}" {% if current_val == value %}selected{% endif %}>{{ value }}</option>
+                        {% endfor %}
+                      </select>
+                    </label>
+                    <noscript><button type="submit">{{ t('Set') }}</button></noscript>
                   </form>
-                  <div class="rating-feedback"><span class="cell-status" role="status"></span></div>
-                  </div>
-                  {% else %}<span class="rating-value" data-score="{{ current_score if current_score is not none else 'unrated' }}" aria-label="{{ t('Rating by {name} for {title}', name=rater.display, title=song.title) }}">{{ current_score if current_score is not none else '—' }}</span>{% endif %}
-                </td>
+                  {% else %}<div class="hint">{{ t('min:') }} {{ user_thresholds.get(rater.user_id, 0) }}</div>{% endif %}
+                </th>
               {% endfor %}
-              <td class="preview-cell" data-preview>
-                {% if not listeners %}{{ t('Select friends') }}{% elif previews[song.song_id].allowed %}<span class="qualifies">{{ t('Qualifies') }}</span>{% else %}<span class="blocked">{{ t('Blocked') }}</span><span class="blockers">{{ previews[song.song_id].blockers|join('; ') }}</span>{% endif %}
-              </td>
-              <td class="action-buttons">
-                <a class="button" href="{{ url_for('edit_song', song_id=song.song_id) }}">{{ t('Edit') }}</a>
-                <form action="{{ url_for('delete_song', song_id=song.song_id) }}" method="post">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <input type="hidden" name="filters" value="{{ request.query_string.decode() }}">
-                  <button type="submit" class="button danger">{{ t('Delete') }}</button>
-                </form>
-              </td>
+              <th scope="col">{{ t('Listening preview') }}</th>
+              <th scope="col">{{ t('Actions') }}</th>
             </tr>
-          {% else %}<tr><td colspan="{{ 9 + known_raters|length }}">{{ t('No songs match this view.') }}</td></tr>{% endfor %}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {% for song in songs %}
+              {% set summary = rating_summary.get(song.song_id, {}) %}
+              <tr data-song-id="{{ song.song_id }}">
+                <td class="song-id"><div class="song-id-content"><span>{{ song.song_id }}</span>{% if song.artwork_url %}<img class="track-cover" src="{{ song.artwork_url }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true">{% endif %}</div></td>
+                <td class="song-title">{% if song.title %}{{ song.title }}{% else %}<span class="pending-title">{{ t('Title pending playback') }}</span>{% endif %}
+                  {% if duplicates.get(song.song_id) %}<div class="duplicate-matches">{% for match in duplicates[song.song_id] %}<a href="{{ url_for('index', q='#' ~ match.id) }}">#{{ match.id }}</a> <span>{% for reason in match.reasons %}{{ t(reason) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% if not loop.last %}; {% endif %}{% endfor %}</div>{% endif %}
+                </td>
+                <td>{% if song.url %}<a href="{{ song.url }}" target="_blank" rel="noopener noreferrer">{{ t('Link') }}</a>{% else %}<span class="hint">{{ t('Unresolved') }}</span>{% endif %}</td>
+                <td>{{ song.play_count or 0 }}</td>
+                <td>{{ song.last_played or '—' }}</td>
+                <td data-average>{{ summary.avg_score|round(2) if summary.avg_score is defined and summary.avg_score is not none else '—' }}</td>
+                <td data-coverage>{{ summary.get('rated_count', 0) }} / {{ known_raters|length }}</td>
+                {% for rater in known_raters %}
+                  {% set current_score = ratings_matrix.get(song.song_id, {}).get(rater.user_id) %}
+                  <td class="rating-cell{% if rating_owner == rater.user_id|string %} my-rating{% endif %}" data-rating-user="{{ rater.user_id }}">
+                    {% if rating_owner == rater.user_id|string %}
+                    <div class="rating-editor">
+                    <form class="rating-form" data-user-id="{{ rater.user_id }}" action="{{ url_for('rate_song', song_id=song.song_id) }}" method="post">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="filters" value="{{ request.query_string.decode() }}">
+                      <input type="hidden" name="rater" value="{{ rater.value }}">
+                      <select name="score" data-score="{{ current_score if current_score is not none else 'unrated' }}" aria-label="{{ t('Rating by {name} for {title}', name=rater.display, title=song.title) }}">
+                        <option value="unrated" {% if current_score is none %}selected{% endif %}>—</option>
+                        {% for value in [3, 2, 1, 0, -1] %}<option value="{{ value }}" {% if current_score == value %}selected{% endif %}>{{ t('Veto') if value == -1 else value }}</option>{% endfor %}
+                      </select>
+                      <noscript><button type="submit">{{ t('Save') }}</button></noscript>
+                    </form>
+                    <div class="rating-feedback"><span class="cell-status" role="status"></span></div>
+                    </div>
+                    {% else %}<span class="rating-value" data-score="{{ current_score if current_score is not none else 'unrated' }}" aria-label="{{ t('Rating by {name} for {title}', name=rater.display, title=song.title) }}">{{ current_score if current_score is not none else '—' }}</span>{% endif %}
+                  </td>
+                {% endfor %}
+                <td class="preview-cell" data-preview>
+                  {% if not listeners %}{{ t('Select friends') }}{% elif previews[song.song_id].allowed %}<span class="qualifies">{{ t('Qualifies') }}</span>{% else %}<span class="blocked">{{ t('Blocked') }}</span><span class="blockers">{{ previews[song.song_id].blockers|join('; ') }}</span>{% endif %}
+                </td>
+                <td class="action-buttons">
+                  <a class="button" href="{{ url_for('edit_song', song_id=song.song_id) }}">{{ t('Edit') }}</a>
+                  <form action="{{ url_for('delete_song', song_id=song.song_id) }}" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="filters" value="{{ request.query_string.decode() }}">
+                    <button type="submit" class="button danger">{{ t('Delete') }}</button>
+                  </form>
+                </td>
+              </tr>
+            {% else %}<tr><td colspan="{{ 9 + known_raters|length }}">{{ t('No songs match this view.') }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        {% if page < pages %}
+          <div class="library-more">
+            <a id="library-next" class="page-link" href="{{ page_url(page + 1) }}">{{ t('Load more songs') }}</a>
+            <span id="library-load-status" class="hint" role="status"></span>
+          </div>
+        {% endif %}
+      </div>
+    </main>
     <script id="dashboard-data" type="application/json">{{ dashboard_data|tojson }}</script>
   </body>
 </html>

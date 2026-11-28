@@ -582,6 +582,17 @@ RUSSIAN.update({
 })
 
 
+RUSSIAN.update({
+    'Dashboard controls': 'управление и настройки',
+    'Playback and history': 'воспроизведение и история',
+    'Rating and filter help': 'справка по оценкам и фильтрам',
+    '{total} songs matching': 'найдено треков: {total}',
+    'Load more songs': 'загрузить ещё треки',
+    'Loading songs…': 'загрузка треков…',
+    'Could not load more songs. Try again or refresh.': 'не удалось загрузить треки. попробуйте снова или обновите страницу.',
+})
+
+
 def translate(language, text, **values):
     messages = RUSSIAN if language == 'ru' else ENGLISH
     return messages.get(text, text.lower()).format(**values)

@@ -87,7 +87,7 @@ function updateRow(row) {
   row.querySelector('[data-coverage]').textContent = `${scores.length} / ${users.size}`;
 }
 
-for (const form of document.querySelectorAll('.rating-form')) {
+function bindRatingForm(form) {
   const select = form.elements.score;
   const row = form.closest('[data-song-id]');
   const cell = form.closest('.rating-cell');
@@ -138,6 +138,8 @@ for (const form of document.querySelectorAll('.rating-form')) {
   select.addEventListener('change', () => save(select.value));
   form.addEventListener('submit', event => { event.preventDefault(); save(select.value); });
 }
+
+document.querySelectorAll('.rating-form').forEach(bindRatingForm);
 
 for (const form of document.querySelectorAll('.threshold-form')) {
   form.addEventListener('submit', async event => {
@@ -262,6 +264,7 @@ document.addEventListener('keydown', event => {
   if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey &&
       !event.target.closest('input, select, textarea, [contenteditable]')) {
     event.preventDefault();
+    document.getElementById('dashboard-controls').open = true;
     filters.elements.q.focus();
     filters.elements.q.select();
   }
@@ -438,3 +441,77 @@ playbackForm.elements.start_url.addEventListener('keydown', event => {
     if (!start.disabled) playbackForm.requestSubmit(start);
   }
 });
+
+const nextPage = document.getElementById('library-next');
+if (nextPage) {
+  const scrollArea = nextPage.closest('.table-wrap');
+  const songTable = scrollArea.querySelector('table');
+  const footer = nextPage.closest('.library-more');
+  const feedback = document.getElementById('library-load-status');
+  const loadedIds = new Set(rows.map(row => row.dataset.songId));
+  let loading = false;
+  const observer = 'IntersectionObserver' in window
+    ? new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) loadMoreSongs();
+      }, {root: scrollArea, rootMargin: '0px 0px 280px 0px'})
+    : null;
+
+  async function loadMoreSongs() {
+    if (loading || footer.hidden) return;
+    loading = true;
+    observer?.unobserve(footer);
+    footer.setAttribute('aria-busy', 'true');
+    feedback.textContent = text('Loading songs…');
+    let loaded = false;
+    try {
+      const response = await fetch(nextPage.href, {cache: 'no-store'});
+      if (!response.ok) throw new Error('Page unavailable');
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const pageData = page.getElementById('dashboard-data');
+      if (!pageData) throw new Error('Missing song data');
+      const batch = JSON.parse(pageData.textContent);
+      if (batch.ratingOwner !== state.ratingOwner ||
+          batch.users.map(user => user.id).join(',') !== [...users.keys()].join(',')) {
+        throw new Error('Rating columns changed');
+      }
+      const following = page.getElementById('library-next');
+      const nextHref = following && new URL(following.getAttribute('href'), response.url).href;
+      if (nextHref === response.url) throw new Error('Page did not advance');
+      for (const row of page.querySelectorAll('.library-list tbody tr[data-song-id]')) {
+        const id = row.dataset.songId;
+        if (loadedIds.has(id)) continue;
+        loadedIds.add(id);
+        state.ratings[id] = batch.ratings[id] || {};
+        for (const field of row.querySelectorAll('input[name=filters]')) {
+          field.value = window.location.search.slice(1);
+        }
+        songTable.tBodies[0].append(row);
+        rows.push(row);
+        row.querySelectorAll('.rating-form').forEach(bindRatingForm);
+      }
+      updatePreviews();
+      if (nextHref) {
+        nextPage.href = nextHref;
+        updateNavigation();
+      } else {
+        if (document.activeElement === nextPage) scrollArea.focus({preventScroll: true});
+        footer.hidden = true;
+      }
+      feedback.textContent = '';
+      loaded = true;
+    } catch {
+      feedback.textContent = text('Could not load more songs. Try again or refresh.');
+    } finally {
+      loading = false;
+      footer.removeAttribute('aria-busy');
+      if (loaded && !footer.hidden) observer?.observe(footer);
+    }
+  }
+
+  nextPage.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    loadMoreSongs();
+  });
+  observer?.observe(footer);
+}
