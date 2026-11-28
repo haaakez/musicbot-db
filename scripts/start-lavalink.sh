@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
-exec java -jar Lavalink.jar --spring.config.location=file:config/application.yml "$@"
+# Keep Lavalink's bundled defaults when loading our configuration.
+exec java -jar Lavalink.jar --spring.config.additional-location=file:config/application.yml "$@"
