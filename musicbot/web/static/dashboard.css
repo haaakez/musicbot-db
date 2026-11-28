@@ -1,13 +1,13 @@
 @font-face {
-  font-family: 'JetBrains Mono';
-  src: url('fonts/JetBrainsMono-Regular.woff2') format('woff2');
+  font-family: 'IBM Plex Mono';
+  src: url('fonts/IBMPlexMono-Regular.woff2') format('woff2');
   font-style: normal;
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
-  font-family: 'JetBrains Mono';
-  src: url('fonts/JetBrainsMono-Medium.woff2') format('woff2');
+  font-family: 'IBM Plex Mono';
+  src: url('fonts/IBMPlexMono-Medium.woff2') format('woff2');
   font-style: normal;
   font-weight: 500;
   font-display: swap;
@@ -32,8 +32,9 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--text);
-  font: 400 18px/1.5 'JetBrains Mono', ui-monospace, monospace;
+  font: 400 18px/1.5 'IBM Plex Mono', ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
+  font-variant-ligatures: none;
   -webkit-font-smoothing: antialiased;
 }
 body.dashboard { padding: 12px; }
