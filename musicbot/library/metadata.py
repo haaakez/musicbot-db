@@ -1,6 +1,8 @@
 """Library timestamps and link identity, shared by the bot and dashboard."""
 from urllib.parse import urlsplit, parse_qs, unquote
 
+from musicbot.library.track_links import clean_youtube_id
+
 
 def setup_metadata(conn):
     columns = {row[1] for row in conn.execute('PRAGMA table_info(songs)')}
@@ -26,7 +28,7 @@ def link_identity(url):
         if not video and parts and parts[0] in ('shorts', 'embed', 'live') and len(parts) > 1:
             video = parts[1]
         if video:
-            return ('youtube', video)
+            return ('youtube', clean_youtube_id(video))
         return ('youtube', parsed.path, parsed.query)
     if host in ('open.spotify.com', 'soundcloud.com', 'm.soundcloud.com', 'bandcamp.com') or host.endswith('.bandcamp.com'):
         return (host.removeprefix('m.'), parsed.path.rstrip('/'))

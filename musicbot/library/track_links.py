@@ -19,6 +19,12 @@ def time_seconds(value):
     raise ValueError('Invalid link timecode.')
 
 
+def clean_youtube_id(video_id):
+    """Remove Discord spoiler marks appended to a YouTube video ID."""
+    match = re.fullmatch(r'([A-Za-z0-9_-]{11})[|]+', video_id)
+    return match[1] if match else video_id
+
+
 def clean_link(url):
     if not url:
         return url, 0
@@ -38,7 +44,7 @@ def clean_link(url):
         elif not video and len(parts) > 1 and parts[0] in ('shorts', 'embed', 'live'):
             video = parts[1]
         if video:
-            fields = {'v': video}
+            fields = {'v': clean_youtube_id(video)}
             if start: fields['t'] = str(start)
             return 'https://www.youtube.com/watch?' + urlencode(fields), start
         if parsed.path.rstrip('/') == '/playlist' and query.get('list'):
