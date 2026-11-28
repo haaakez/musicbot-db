@@ -20,12 +20,19 @@
 
       <p class="hint">{{ t('Enter a title or link. Link-only titles are fetched when playback starts.') }}</p>
       <label for="url">{{ t('URL (optional)') }}</label>
-      <input type="url" id="url" name="url" value="{{ song.url if song else '' }}">
+      <input type="url" id="url" name="url" value="{{ (song.url or '') if song else '' }}">
 
       <label for="play_count">{{ t('Play count') }}</label>
       <input type="number" id="play_count" name="play_count" min="0" value="{{ song.play_count if song else 0 }}">
 
-      <button type="submit">{{ t(action) }}</button>
+      {% if timecode %}
+        <input type="hidden" name="timecode_url" value="{{ song.url }}">
+        <p role="alert">{{ t('This YouTube link starts at {time}. Where should playback begin?', time=timecode) }}</p>
+        <button type="submit" name="timecode_choice" value="keep">{{ t('Start at {time}', time=timecode) }}</button>
+        <button type="submit" name="timecode_choice" value="discard">{{ t('Start from the beginning') }}</button>
+      {% else %}
+        <button type="submit">{{ t(action) }}</button>
+      {% endif %}
     </form>
     <p><a href="{{ url_for('index') }}">{{ t('Back to list') }}</a></p>
     </main>

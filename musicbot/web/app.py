@@ -867,22 +867,47 @@ def valid_song_url(url):
         return False
 
 
+def submitted_song_fields(action, *, song_id=None, previous_url=None, default_play_count=0):
+    title = request.form.get('title', '').strip()
+    url = request.form.get('url', '').strip() or None
+    if not url and title.startswith(('http://', 'https://')):
+        url, title = title, ''
+    fields = {
+        'title': title, 'url': url,
+        'play_count': request.form.get('play_count', default_play_count) if song_id is not None else 0,
+    }
+    if not valid_song_url(url):
+        return fields, (render_template('song_form.html', song=fields, action=action,
+                                        error=t('Use an http or https link.')), 400)
+    if url:
+        try:
+            cleaned, start = clean_link(url)
+        except ValueError:
+            return fields, (render_template('song_form.html', song=fields, action=action,
+                                            error=t('Invalid link timecode.')), 400)
+        video = urlsplit(cleaned)
+        if start and video.hostname == 'www.youtube.com' and video.path == '/watch' and cleaned != previous_url:
+            choice = request.form.get('timecode_choice')
+            if request.form.get('timecode_url') != cleaned or choice not in ('keep', 'discard'):
+                fields['url'] = cleaned
+                minutes, seconds = divmod(start, 60)
+                return fields, render_template('song_form.html', song=fields, action=action,
+                                               timecode=f'{minutes}:{seconds:02d}')
+            if choice == 'discard':
+                cleaned = cleaned.split('&t=', 1)[0]
+        fields['url'] = cleaned
+    return fields, None
+
+
 @app.route('/add', methods=['GET', 'POST'])
 @login_required
 def add_song():
     if request.method == 'POST':
-        title = request.form.get('title', '').strip()
-        url = request.form.get('url', '').strip() or None
-        if not url and title.startswith(('http://', 'https://')):
-            url, title = title, ''
-        if url:
-            try:
-                url, _ = clean_link(url)
-            except ValueError:
-                abort(400, t('Invalid link timecode.'))
+        fields, response = submitted_song_fields('Add')
+        if response is not None:
+            return response
+        title, url = fields['title'], fields['url']
         if title or url:
-            if not valid_song_url(url):
-                return render_template('song_form.html', song={'title':title, 'url':url, 'play_count':0}, action='Add', error=t('Use an http or https link.')), 400
             if url and any(link_identity(url) == link_identity(row['url']) for row in query_db('SELECT url FROM songs WHERE url IS NOT NULL')):
                 return render_template('song_form.html', song={'title': title, 'url': url, 'play_count': 0}, action='Add', error=t('This recording link is already in the library.')), 409
             execute_db('INSERT INTO songs (title, url, play_count, last_played) VALUES (?, ?, 0, NULL)', (title or None, url))
@@ -899,19 +924,13 @@ def edit_song(song_id):
         return redirect(url_for('index'))
 
     if request.method == 'POST':
-        title = request.form.get('title', '').strip()
-        url = request.form.get('url', '').strip() or None
-        if not url and title.startswith(('http://', 'https://')):
-            url, title = title, ''
-        if url:
-            try:
-                url, _ = clean_link(url)
-            except ValueError:
-                abort(400, t('Invalid link timecode.'))
+        fields, response = submitted_song_fields(
+            'Edit', song_id=song_id, previous_url=song['url'], default_play_count=song['play_count'] or 0)
+        if response is not None:
+            return response
+        title, url = fields['title'], fields['url']
         if not title and not url:
             abort(400, t('Enter a title or link.'))
-        if not valid_song_url(url):
-            return render_template('song_form.html', song={'title':title, 'url':url, 'play_count':song['play_count']}, action='Edit', error=t('Use an http or https link.')), 400
         try:
             play_count = int(request.form.get('play_count', song['play_count'] or 0))
             if play_count < 0: raise ValueError()

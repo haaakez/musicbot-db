@@ -593,6 +593,13 @@ RUSSIAN.update({
 })
 
 
+RUSSIAN.update({
+    'This YouTube link starts at {time}. Where should playback begin?': 'в ссылке youtube указано время {time}. откуда начать воспроизведение?',
+    'Start at {time}': 'начать с {time}',
+    'Start from the beginning': 'начать с начала',
+})
+
+
 def translate(language, text, **values):
     messages = RUSSIAN if language == 'ru' else ENGLISH
     return messages.get(text, text.lower()).format(**values)
