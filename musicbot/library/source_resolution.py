@@ -5,7 +5,7 @@ import re
 from urllib.parse import urlsplit
 
 import wavelink
-from track_links import clean_link
+from musicbot.library.track_links import clean_link
 
 log = logging.getLogger(__name__)
 SEARCH_PREFIX = re.compile(r'^(ytsearch|ytmsearch|scsearch|spsearch|amsearch|dzsearch):')

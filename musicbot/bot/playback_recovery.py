@@ -8,7 +8,7 @@ import sqlite3
 import time
 
 import wavelink
-from radio import eligible
+from musicbot.library.radio import eligible
 
 
 def setup_recovery(conn):

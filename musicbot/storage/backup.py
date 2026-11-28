@@ -8,12 +8,13 @@ import os
 from pathlib import Path
 import sqlite3
 import tempfile
+from musicbot.paths import DATABASE, BACKUPS
 import time
 
 log = logging.getLogger(__name__)
 
 
-def backup_database(database='music_bot.db', directory='backups', keep=28):
+def backup_database(database=str(DATABASE), directory=str(BACKUPS), keep=28):
     database = Path(database).resolve()
     if not database.is_file():
         raise FileNotFoundError(database)
@@ -52,8 +53,8 @@ def backup_database(database='music_bot.db', directory='backups', keep=28):
 
 
 async def maintain_backups(database):
-    from preferences import read_backup_settings
-    directory = os.environ.get('DB_BACKUP_DIR', 'backups')
+    from musicbot.storage.preferences import read_backup_settings
+    directory = os.environ.get('DB_BACKUP_DIR', str(BACKUPS))
     keep = max(1, int(os.environ.get('DB_BACKUP_KEEP', '28')))
     startup = True
     retry_after = 0
@@ -82,8 +83,8 @@ async def maintain_backups(database):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--database', default='music_bot.db')
-    parser.add_argument('--directory', default=os.environ.get('DB_BACKUP_DIR', 'backups'))
+    parser.add_argument('--database', default=str(DATABASE))
+    parser.add_argument('--directory', default=os.environ.get('DB_BACKUP_DIR', str(BACKUPS)))
     parser.add_argument('--keep', type=int, default=int(os.environ.get('DB_BACKUP_KEEP', '28')))
     args = parser.parse_args()
     print(backup_database(args.database, args.directory, args.keep))

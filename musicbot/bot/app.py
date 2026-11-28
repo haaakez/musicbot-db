@@ -13,24 +13,26 @@ import math
 import functools
 import time
 import uuid
-from radio import cycle_candidates, weight
-from identities import setup_users, remember_user
-from sync_playback import SyncPlayback
-from preferences import setup_settings, read_settings, write_settings, register_guild
-from presentation import TrackPresentation
-from source_resolution import resolve_tracks, manual_results
-from backup_db import maintain_backups
-from runtime_status import maintain_status
-from command_help import COMMANDS
+from musicbot.library.radio import cycle_candidates, weight
+from musicbot.storage.identities import setup_users, remember_user
+from musicbot.bot.sync_playback import SyncPlayback
+from musicbot.storage.preferences import setup_settings, read_settings, write_settings, register_guild
+from musicbot.bot.presentation import TrackPresentation
+from musicbot.library.source_resolution import resolve_tracks, manual_results
+from musicbot.storage.backup import maintain_backups
+from musicbot.bot.runtime_status import maintain_status
+from musicbot.command_help import COMMANDS
 
-from library_metadata import setup_metadata, link_identity
-from track_links import clean_link
+from musicbot.library.metadata import setup_metadata, link_identity
+from musicbot.library.track_links import clean_link
 
-from playback_store import setup_playback, record_start, record_end, maintain_controls, count_play
+from musicbot.storage.playback import setup_playback, record_start, record_end, maintain_controls, count_play
 
-from playback_recovery import setup_recovery, PlaybackRecovery
+from musicbot.bot.playback_recovery import setup_recovery, PlaybackRecovery
 
-DB_NAME = "music_bot.db"
+from musicbot.paths import DATABASE, TOKEN_FILE
+
+DB_NAME = str(DATABASE)
 
 def setup_db():
     conn = sqlite3.connect(DB_NAME, timeout=30)
@@ -90,8 +92,8 @@ def setup_db():
 setup_db()
 
 TOKEN = os.environ.get('DISCORD_TOKEN') or os.environ.get('DISCORD_BOT_TOKEN')
-if not TOKEN and os.path.isfile('token.txt'):
-    with open('token.txt', 'r', encoding='utf-8') as token_file:
+if not TOKEN and TOKEN_FILE.is_file():
+    with TOKEN_FILE.open('r', encoding='utf-8') as token_file:
         TOKEN = token_file.read().strip()
 
 if not TOKEN:
@@ -1208,7 +1210,7 @@ async def radioinfo(ctx):
     if not listeners:
         return await ctx.send('no active listeners. start playback first.')
     songs, ratings, threshold, ignore_unrated = await asyncio.to_thread(load_radio_data, listeners, ctx.guild.id)
-    from radio import eligible
+    from musicbot.library.radio import eligible
     eligible_count = sum(eligible(ratings.get(song[0], {}), listeners, threshold, ignore_unrated) for song in songs)
     thresholds = run_query('SELECT user_id, min_rating FROM user_thresholds', fetch=True) or []
     limits = dict(thresholds)

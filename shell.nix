@@ -33,7 +33,7 @@ pkgs.mkShell {
     }
     
     echo "Music Bot & Lavalink environment ready"
-    echo "Run 'java -jar Lavalink.jar' in one terminal"
-    echo "Run 'python main.py' in another"
+    echo "Run 'bash scripts/start-lavalink.sh' in one terminal"
+    echo "Run 'python -m musicbot.bot' in another"
   '';
 }

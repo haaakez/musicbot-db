@@ -19,8 +19,8 @@ logs/
 .vscode/
 .idea/
 .DS_Store
-test_search.py
-main-ytdlp.py
+/tests/test_search.py
+/legacy/
 plugins/
 Lavalink.jar
 

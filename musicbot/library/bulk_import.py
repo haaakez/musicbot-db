@@ -4,8 +4,8 @@ import io
 import json
 import re
 from urllib.parse import urlsplit
-from library_metadata import link_identity
-from track_links import clean_link
+from musicbot.library.metadata import link_identity
+from musicbot.library.track_links import clean_link
 
 
 def parse_import(text, existing):

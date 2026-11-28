@@ -13,23 +13,25 @@ import time
 from datetime import datetime, timedelta, timezone
 from collections import Counter
 from urllib.parse import urlsplit
-from i18n import RUSSIAN, ENGLISH, translate
+from musicbot.web.i18n import RUSSIAN, ENGLISH, translate
 from pathlib import Path
-from identities import setup_users, remember_user
-from preferences import setup_settings, read_settings, write_settings, read_backup_settings
-from radio import eligible
-from command_help import COMMANDS
-from bulk_import import parse_import
-from discord_auth import DiscordAuth
-from track_links import clean_link
+from musicbot.storage.identities import setup_users, remember_user
+from musicbot.storage.preferences import setup_settings, read_settings, write_settings, read_backup_settings
+from musicbot.library.radio import eligible
+from musicbot.command_help import COMMANDS
+from musicbot.library.bulk_import import parse_import
+from musicbot.web.discord_auth import DiscordAuth
+from musicbot.library.track_links import clean_link
 
-from library_metadata import setup_metadata, link_identity, duplicate_matches
+from musicbot.library.metadata import setup_metadata, link_identity, duplicate_matches
 
-from playback_store import setup_playback
+from musicbot.storage.playback import setup_playback
 
-from playback_recovery import setup_recovery
+from musicbot.bot.playback_recovery import setup_recovery
 
-DB_NAME = 'music_bot.db'
+from musicbot.paths import DATABASE, TOKEN_FILE
+
+DB_NAME = str(DATABASE)
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 2_100_000
 app.secret_key = os.environ.get('FLASK_SECRET_KEY', os.urandom(24))
@@ -53,8 +55,8 @@ app.config.update(
 ADMIN_USERNAME = os.environ.get('ADMIN_USERNAME', 'admin')
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'password')
 DISCORD_BOT_TOKEN = os.environ.get('DISCORD_BOT_TOKEN') or os.environ.get('DISCORD_TOKEN')
-if not DISCORD_BOT_TOKEN and Path('token.txt').is_file():
-    DISCORD_BOT_TOKEN = Path('token.txt').read_text(encoding='utf-8').strip()
+if not DISCORD_BOT_TOKEN and TOKEN_FILE.is_file():
+    DISCORD_BOT_TOKEN = TOKEN_FILE.read_text(encoding='utf-8').strip()
 
 
 def t(text, **values):

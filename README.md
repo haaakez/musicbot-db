@@ -4,6 +4,22 @@ music playback, personal ratings, radio, playlist queues, sync across three voic
 
 ![dashboard](docs/dashboard.png)
 
+## folders
+
+```text
+musicbot/
+  bot/         discord commands, playback, embeds, sync, recovery
+  web/         dashboard, login, translations, templates, static files
+  library/     imports, links, metadata, source matching, radio selection
+  storage/     database helpers, settings, users, history, backups
+  paths.py     shared database and token paths
+scripts/       temporary dashboard hosting and lavalink launcher
+config/        lavalink application.yml
+docs/          screenshots
+```
+
+`.env`, `token.txt`, the database, backups, and local lavalink downloads stay outside the source package. database and token paths resolve from the project root. run the commands below from that directory.
+
 ## setup
 
 python 3.11+, java 17+, `Lavalink.jar`, and a discord bot with message content and server members intents enabled.
@@ -24,19 +40,19 @@ load `.env` in each terminal. run from the project directory:
 
 ```bash
 source .env
-java -jar Lavalink.jar
+bash scripts/start-lavalink.sh
 ```
 
 ```bash
 source venv/bin/activate
 source .env
-python main.py
+python -m musicbot.bot
 ```
 
 ```bash
 source venv/bin/activate
 source .env
-python webapp.py
+python -m musicbot.web
 ```
 
 local dashboard: http://127.0.0.1:5000. `token.txt` works instead of `DISCORD_TOKEN`. keep lavalink private.
@@ -130,7 +146,7 @@ configure discord login and the allowlist first:
 
 ```bash
 nix-shell
-./share-dashboard.sh
+bash scripts/share-dashboard.sh
 ```
 
 add the printed callback to discord's oauth2 redirects, save, then share the https address. keep the terminal open; ctrl+c stops sharing. every run gets a new URL and callback. the script loads `.env` and starts its own gunicorn process.
@@ -139,7 +155,7 @@ for permanent hosting, use https in front of:
 
 ```bash
 source .env
-gunicorn --workers 1 --threads 4 --bind 127.0.0.1:5000 webapp:app
+gunicorn --workers 1 --threads 4 --bind 127.0.0.1:5000 musicbot.web.app:app
 ```
 
 ## sources
@@ -161,13 +177,13 @@ youtube uses a pinned development plugin and [yt-cipher](https://github.com/kikk
 automatic at bot startup and every six hours by default; latest 28 copies in `backups/`. change the interval in the dashboard. `.env` controls `DB_BACKUP_DIR` and `DB_BACKUP_KEEP`. backups require the bot running; keep an off-device copy.
 
 ```bash
-python backup_db.py
+python -m musicbot.storage.backup
 ```
 
 restore with both bot and dashboard stopped; back up the current database first:
 
 ```bash
-python backup_db.py
+python -m musicbot.storage.backup
 python - <<'PY'
 import sqlite3
 with sqlite3.connect('file:backups/CHOSEN_SNAPSHOT.sqlite3?mode=ro', uri=True) as source:

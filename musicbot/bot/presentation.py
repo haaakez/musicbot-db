@@ -7,7 +7,7 @@ import time
 
 import discord
 
-from preferences import read_settings
+from musicbot.storage.preferences import read_settings
 
 log = logging.getLogger(__name__)
 

@@ -12,9 +12,9 @@ import sys
 import threading
 import time
 
-from discord_auth import DiscordAuth
+from musicbot.web.discord_auth import DiscordAuth
 
-ROOT = Path(__file__).resolve().parent
+from musicbot.paths import ROOT
 
 
 def stop(process):
@@ -98,7 +98,7 @@ def main():
         environment['DISCORD_OAUTH_REDIRECT_URI'] = callback
         environment['FLASK_COOKIE_SECURE'] = 'true'
         server = subprocess.Popen([sys.executable, '-m', 'gunicorn', '--workers', '1', '--threads', '4',
-            '--timeout', '60', '--bind', f'fd://{listener.fileno()}', 'webapp:app'],
+            '--timeout', '60', '--bind', f'fd://{listener.fileno()}', 'musicbot.web.app:app'],
             cwd=ROOT, env=environment, pass_fds=(listener.fileno(),), start_new_session=True)
         listener.close()
         print(f'\nshare this dashboard address: {public_url}', flush=True)
