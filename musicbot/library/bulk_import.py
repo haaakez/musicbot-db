@@ -5,7 +5,15 @@ import json
 import re
 from urllib.parse import urlsplit
 from musicbot.library.metadata import link_identity
-from musicbot.library.track_links import clean_link
+from musicbot.library.track_links import clean_link, time_seconds
+
+
+def parse_duration(value):
+    if value is None or value == '':
+        return None
+    if isinstance(value, bool) or not str(value).isdigit() or not 0 < int(value) <= 86400:
+        raise ValueError('Duration must be a whole number of seconds from 1 to 86400.')
+    return int(value)
 
 
 def parse_import(text, existing):
@@ -36,22 +44,24 @@ def parse_import(text, existing):
                     raise ValueError('Use valid Discord user IDs for ratings.')
                 if type(score) is not int or score not in (-1, 0, 1, 2, 3):
                     raise ValueError('Ratings must be integers from -1 to 3.')
-            rows.append((title.strip(), url.strip(), ratings))
+            rows.append((title.strip(), url.strip(), ratings, parse_duration(item.get('duration_seconds'))))
     elif first.lower().strip().startswith(('title,', 'title\t', 'url,', 'url\t')):
         reader = csv.DictReader(io.StringIO(text), delimiter='\t' if '\t' in first else ',')
         for row in reader:
             row = {(key or '').strip().lower(): value for key, value in row.items()}
-            rows.append(((row.get('title') or '').strip(), (row.get('url') or '').strip(), {}))
+            rows.append(((row.get('title') or '').strip(), (row.get('url') or '').strip(), {}, parse_duration(row.get('duration_seconds'))))
     else:
         for line in lines:
-            line = re.sub(r'^\[\d+:\d{2}(?::\d{2})?\]\s*', '', line.strip())
+            match = re.match(r'^\[(\d+:\d{2}(?::\d{2})?)\]\s*', line.strip())
+            duration = parse_duration(time_seconds(match[1])) if match else None
+            line = line.strip()[match.end():] if match else line.strip()
             if line:
-                rows.append(('', line, {}) if line.startswith(('http://', 'https://')) else (line, '', {}))
+                rows.append(('', line, {}, duration) if line.startswith(('http://', 'https://')) else (line, '', {}, duration))
     known_links = {link_identity(song['url']) for song in existing if song['url']}
     normalize = lambda name: ' '.join(re.findall(r'\w+', (name or '').casefold()))
     known_names = {normalize(song['title']) for song in existing if song['title']}
     preview = []
-    for title, url, ratings in rows:
+    for title, url, ratings, duration in rows:
         error = None
         if not title and not url:
             continue
@@ -68,7 +78,7 @@ def parse_import(text, existing):
             except ValueError:
                 error = 'Invalid link timecode.'
         duplicate = bool(url and link_identity(url) in known_links or title and normalize(title) in known_names)
-        preview.append({'title': title or None, 'url': url or None, 'error': error, 'duplicate': duplicate, 'ratings': ratings})
+        preview.append({'title': title or None, 'url': url or None, 'error': error, 'duplicate': duplicate, 'ratings': ratings, 'duration_seconds': duration})
         if url:
             known_links.add(link_identity(url))
         if title:

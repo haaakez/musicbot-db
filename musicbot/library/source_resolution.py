@@ -31,11 +31,15 @@ def normalized(title):
     return ' '.join(re.findall(r'\w+', title))
 
 
-def best_match(tracks, title, reference=None):
+def best_match(tracks, title, reference=None, duration_seconds=None):
     wanted = normalized(title)
     matches = []
     for track in list(tracks or [])[:10]:
         candidate = normalized(track.title)
+        if duration_seconds is not None:
+            expected = duration_seconds * 1000
+            if not track.length or abs(track.length - expected) > max(3000, expected * .02):
+                continue
         # Do not substitute covers, remixes or live versions unless requested.
         if any(word in candidate.split() and word not in wanted.split()
                for word in ('cover', 'remix', 'live', 'instrumental', 'karaoke')):
@@ -47,10 +51,14 @@ def best_match(tracks, title, reference=None):
                     difflib.SequenceMatcher(None, wanted, normalized(f'{track.author} {track.title}')).ratio())
         if score >= .72:
             matches.append((score, track))
-    return max(matches, key=lambda item: item[0])[1] if matches else None
+    matches.sort(key=lambda item: item[0], reverse=True)
+    if duration_seconds is not None and len(matches) > 1:
+        if matches[0][0] - matches[1][0] < .06:
+            return None  # Similar candidates require review rather than an arbitrary pick.
+    return matches[0][1] if matches else None
 
 
-async def resolve_tracks(query, node, title=None):
+async def resolve_tracks(query, node, title=None, duration_seconds=None):
     async def search(value):
         return await load_source(value, node)
 
@@ -62,6 +70,17 @@ async def resolve_tracks(query, node, title=None):
         return await search(query)
 
     title = title or query
+
+    if duration_seconds is not None:
+        for prefix in ('ytsearch', 'scsearch'):
+            try:
+                match = best_match(await search(f'{prefix}:{title}'), title, duration_seconds=duration_seconds)
+                if match:
+                    return [match]
+            except Exception:
+                log.warning('Duration-aware %s search failed.', prefix, exc_info=True)
+        log.warning('No unambiguous title/duration match for %r (%ss); recording needs review.', title, duration_seconds)
+        return []
 
     if title:
         try:

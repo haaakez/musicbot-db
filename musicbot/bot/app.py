@@ -222,11 +222,11 @@ recovery = PlaybackRecovery(bot, sync_playback, DB_NAME, radio_active, played_hi
     bound_channels, play_trackers, play_track, selection_locks, radio_waiting)
 
 
-async def search_tracks(query, title=None):
+async def search_tracks(query, title=None, duration_seconds=None):
     rows = await asyncio.to_thread(run_query, 'SELECT song_id, title FROM songs WHERE url=?', (query,), True) if is_url(query) else []
     if title is None and rows:
         title = rows[0][1]
-    tracks = await resolve_tracks(query, wavelink.Pool.get_node("primary"), title)
+    tracks = await resolve_tracks(query, wavelink.Pool.get_node("primary"), title, duration_seconds=duration_seconds)
     if rows and tracks and not isinstance(tracks, wavelink.Playlist):
         tracks[0].extras = {**dict(tracks[0].extras), 'song_id': rows[0][0]}
     return tracks
@@ -453,7 +453,9 @@ async def select_radio_song(guild: discord.Guild, voice_channel, text_channel):
         song_id, title, url, _ = song
         candidates.remove(song)
         try:
-            tracks = await search_tracks(url or title, title)
+            duration_rows = await asyncio.to_thread(run_query, 'SELECT duration_seconds FROM songs WHERE song_id=?', (song_id,), True)
+            duration = duration_rows[0][0] if duration_rows else None
+            tracks = await search_tracks(url or title, title, duration_seconds=duration)
             if not tracks:
                 failures[song_id] = time.monotonic() + 300
                 continue
