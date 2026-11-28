@@ -719,7 +719,7 @@ def import_songs():
                         continue
                     ratings = item.get('ratings', {})
                     validate_import_ratings(ratings)
-                    cursor = conn.execute('INSERT INTO songs(title,url,duration_seconds) VALUES(?,?,?)', (title,url,item.get('duration_seconds')))
+                    cursor = conn.execute('INSERT INTO songs(title,url) VALUES(?,?)', (title,url))
                     for user_id, score in ratings.items():
                         conn.execute('INSERT OR IGNORE INTO users(user_id) VALUES(?)', (int(user_id),))
                         user = conn.execute('SELECT username FROM users WHERE user_id=?', (int(user_id),)).fetchone()

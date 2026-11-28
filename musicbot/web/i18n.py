@@ -566,10 +566,7 @@ RUSSIAN.update({
 })
 
 
-RUSSIAN['Jockie lists with [mm:ss] before each title are supported; these durations help match recordings and are not start times.'] = 'можно вставить список jockie с [мм:сс] перед названиями. длительность помогает найти нужную запись и не задаёт время начала воспроизведения.'
-
-
-RUSSIAN.update({'Duration': 'длительность', 'Duration must be a whole number of seconds from 1 to 86400.': 'длительность должна быть целым числом секунд от 1 до 86400.'})
+RUSSIAN['Jockie lists with [mm:ss] before each title are supported; these durations are not start times.'] = 'можно вставить список jockie с [мм:сс] перед названиями. это длительность трека, а не время начала воспроизведения.'
 
 
 def translate(language, text, **values):

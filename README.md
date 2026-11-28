@@ -218,7 +218,7 @@ normal logins can import only their own ratings. add your discord id to `DISCORD
 
 ### migrate from jockie and a discord thread
 
-paste jockie's `[mm:ss] title` list into bulk import. durations are saved and used alongside titles when resolving links during radio playback. candidates must be within 3 seconds or 2% of the duration (whichever is larger); close title matches are left unresolved for review. explicit links always select their own recording. CSV/JSON imports can also include `duration_seconds`.
+paste jockie's `[mm:ss] title` list into bulk import. durations are stripped; titles without links are resolved during playback and may match the wrong recording. review short or ambiguous names.
 
 export a thread with the bot's view channel and read message history permissions:
 

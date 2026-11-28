@@ -4,8 +4,6 @@ from urllib.parse import urlsplit, parse_qs, unquote
 
 def setup_metadata(conn):
     columns = {row[1] for row in conn.execute('PRAGMA table_info(songs)')}
-    if 'duration_seconds' not in columns:
-        conn.execute('ALTER TABLE songs ADD COLUMN duration_seconds INTEGER')
     if 'added_at' not in columns:
         conn.execute('ALTER TABLE songs ADD COLUMN added_at TEXT')
     # Existing rows have unknown addition dates; do not invent dates for them.
