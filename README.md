@@ -215,3 +215,16 @@ upload a json file in bulk import, then review and confirm:
 ratings accept `-1`, `0`, `1`, `2`, `3`. discord ids must be quoted. omit title to fetch it during playback. existing recording links are skipped.
 
 normal logins can import only their own ratings. add your discord id to `DISCORD_ADMIN_USER_IDS` in `.env` to import everyone's ratings; restart the dashboard after changing it. this does not grant permission to edit other ratings in the dashboard.
+
+### migrate from jockie and a discord thread
+
+paste jockie's `[mm:ss] title` list into bulk import. durations are stripped; titles without links are resolved during playback and may match the wrong recording. review short or ambiguous names.
+
+export a thread with the bot's view channel and read message history permissions:
+
+```bash
+set -a; source .env; set +a
+python -m scripts.export_thread https://discord.com/channels/SERVER_ID/THREAD_ID
+```
+
+upload `downloads/migration/thread.csv` in bulk import. the exporter reads all available messages and embed links, cleans music links, and removes repeated recording links. it does not change the database or import authors as ratings. import thread links first, then review possible title overlaps with the jockie list; matching names across platforms need manual review.

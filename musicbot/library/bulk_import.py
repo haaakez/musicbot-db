@@ -13,11 +13,12 @@ def parse_import(text, existing):
         raise ValueError('Import is limited to 2 MB.')
     text = text.lstrip('\ufeff').strip()
     lines = text.splitlines()
-    if not text.startswith('[') and len(lines) > 5001:
+    jockie_list = bool(re.match(r'^\[\d+:\d{2}(?::\d{2})?\]\s+', text))
+    if (jockie_list or not text.startswith('[')) and len(lines) > 5001:
         raise ValueError('Import is limited to 5000 entries.')
     first = next((line for line in lines if line.strip()), '')
     rows = []
-    if text.startswith('['):
+    if text.startswith('[') and not jockie_list:
         items = json.loads(text)
         if not isinstance(items, list) or len(items) > 5000:
             raise ValueError('Import is limited to 5000 entries.')
@@ -43,7 +44,7 @@ def parse_import(text, existing):
             rows.append(((row.get('title') or '').strip(), (row.get('url') or '').strip(), {}))
     else:
         for line in lines:
-            line = line.strip()
+            line = re.sub(r'^\[\d+:\d{2}(?::\d{2})?\]\s*', '', line.strip())
             if line:
                 rows.append(('', line, {}) if line.startswith(('http://', 'https://')) else (line, '', {}))
     known_links = {link_identity(song['url']) for song in existing if song['url']}

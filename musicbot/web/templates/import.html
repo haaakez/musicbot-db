@@ -17,6 +17,7 @@
 <p>{{ t('Paste one title or link per line, or upload a UTF-8 text/CSV file. CSV columns: title,url. Up to 5000 entries and 2 MB.') }}</p>
 <p>{{ t('JSON: link, optional title, and ratings keyed by Discord user ID. Existing songs and ratings are not overwritten.') }}</p>
 <pre>[{"url": "https://www.youtube.com/watch?v=VIDEO_ID", "ratings": {"123456789012345678": 3, "234567890123456789": 2}}]</pre>
+<p>{{ t('Jockie lists with [mm:ss] before each title are supported; these durations are not start times.') }}</p>
 <form method="post" enctype="multipart/form-data" class="import-form">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label for="entries">{{ t('Titles or links') }}</label><textarea id="entries" name="entries" rows="12"></textarea>

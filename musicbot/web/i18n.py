@@ -566,6 +566,9 @@ RUSSIAN.update({
 })
 
 
+RUSSIAN['Jockie lists with [mm:ss] before each title are supported; these durations are not start times.'] = 'можно вставить список jockie с [мм:сс] перед названиями. это длительность трека, а не время начала воспроизведения.'
+
+
 def translate(language, text, **values):
     messages = RUSSIAN if language == 'ru' else ENGLISH
     return messages.get(text, text.lower()).format(**values)
